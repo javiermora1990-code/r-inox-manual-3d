@@ -639,16 +639,19 @@ export function createMasterTimeline({
   );
 
   // -------------------------------------------------------------------------
-  // CIERRE (53.0 – 58.0 s): Plano general en retroceso lento + tarjeta final
+  // CIERRE (53.0 – 58.0 s): Plano general en retroceso lento + cierre de marca
   // -------------------------------------------------------------------------
+  // Brand composition: the camera aims OUTRO_SHIFT to the right of the frame, so the finished net sits
+  // in the left half of the screen and the brand lockup owns the right half (nothing overlaps).
+  const OUTRO_SHIFT = 0.62;
   // Quick smooth pull-back to full hero view by 55.0s, then slow majestic drift through 58.0s
   tl.to(
     camRig,
     {
-      px: 0.30,
+      px: 0.30 + OUTRO_SHIFT,
       py: FRAME_CENTER_Y + 0.04,
       pz: 3.15,
-      tx: 0.0,
+      tx: OUTRO_SHIFT,
       ty: FRAME_CENTER_Y - 0.14,
       tz: 0,
       fov: 35,
@@ -661,10 +664,10 @@ export function createMasterTimeline({
   tl.to(
     camRig,
     {
-      px: 0.16,
+      px: 0.16 + OUTRO_SHIFT,
       py: FRAME_CENTER_Y + 0.02,
       pz: 3.45,
-      tx: 0.0,
+      tx: OUTRO_SHIFT,
       ty: FRAME_CENTER_Y - 0.16,
       tz: 0,
       duration: 2.9,
@@ -673,9 +676,28 @@ export function createMasterTimeline({
     55.1
   );
 
-  // Fade bottom-left step HUD & top-right duplicate badge out, gracefully reveal Systema Safety end card
-  tl.to(overlayRig, { hudOpacity: 0, topBadgeOpacity: 0, duration: 0.55, ease: 'power2.inOut' }, 53.3);
-  tl.to(overlayRig, { endCardOpacity: 1, duration: 0.85, ease: 'power2.out' }, 54.0);
+  // Step label & top badge leave just before the cut, so the close starts clean
+  tl.to(overlayRig, { hudOpacity: 0, topBadgeOpacity: 0, duration: 0.45, ease: 'power2.inOut' }, 52.55);
+
+  // Brand lockup (right half): logo wipes in left→right, rule draws, texts rise in with a stagger.
+  // Built from fromTo tweens on the DOM so scrubbing backwards/forwards stays exact.
+  const endLogo = ui.endCard.querySelector('.end-logo-wrap');
+  const endRule = ui.endCard.querySelector('.end-rule');
+  const endLines = ui.endCard.querySelectorAll('.end-line');
+  tl.to(overlayRig, { endCardOpacity: 1, duration: 0.3, ease: 'none' }, 53.9);
+  tl.fromTo(
+    endLogo,
+    { clipPath: 'inset(0% 100% 0% 0%)', x: -14 },
+    { clipPath: 'inset(0% 0% 0% 0%)', x: 0, duration: 1.15, ease: 'power3.inOut' },
+    53.95
+  );
+  tl.fromTo(endRule, { scaleX: 0 }, { scaleX: 1, duration: 0.8, ease: 'power3.out' }, 54.75);
+  tl.fromTo(
+    endLines,
+    { autoAlpha: 0, y: 12 },
+    { autoAlpha: 1, y: 0, duration: 0.7, stagger: 0.16, ease: 'power2.out' },
+    54.95
+  );
 
   // Guarantee exact 58.0 s total duration
   tl.to({}, { duration: 0.001 }, TOTAL_DURATION);

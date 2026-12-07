@@ -41,6 +41,7 @@ body {
 
 #stage {
   position: relative;
+  container-type: size;
   width: min(100vw, calc(100vh * 16 / 9));
   height: min(100vh, calc(100vw * 9 / 16));
   overflow: hidden;
@@ -221,55 +222,74 @@ body.cinema-mode #step-hud {
   }
 }
 
-/* End Card (53-58s) */
+/* Brand close (53-58s): lockup on the right half of the 16:9 stage; sizes scale with the stage (cqw) */
 #end-card {
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding-bottom: 100px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 7.5cqw 9cqh 0;
   opacity: 0;
   pointer-events: none;
   z-index: 22;
-  transition: padding-bottom 0.3s ease;
 }
 
-body.cinema-mode #end-card {
-  padding-bottom: 36px;
-}
-
-.end-card-inner {
+.end-lockup {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 32px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(33, 95, 92, 0.28);
-  backdrop-filter: blur(14px);
-  box-shadow: 0 18px 50px rgba(31, 38, 46, 0.16);
+  align-items: flex-start;
+  width: 34cqw;
 }
 
-.end-divider {
-  width: 140px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(33, 95, 92, 0.6), transparent);
+.end-logo-wrap {
+  width: 100%;
+  will-change: clip-path, transform;
 }
 
-.end-meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.end-logo {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.end-rule {
+  width: 100%;
+  height: 2px;
+  margin: 2.4cqw 0 1.9cqw;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent) 0%, rgba(33, 95, 92, 0.15) 100%);
+  transform-origin: left center;
+}
+
+.end-line {
+  margin: 0;
+}
+
+.end-title {
+  font-size: 2.05cqw;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-main);
+  line-height: 1.2;
+}
+
+.end-specs {
+  margin-top: 0.7cqw;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 12.5px;
-  letter-spacing: 0.08em;
-  color: rgba(31, 38, 46, 0.86);
+  font-size: 1.02cqw;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
-.end-dot {
-  color: var(--accent-strong);
+.end-url {
+  margin-top: 1.6cqw;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.1cqw;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--accent);
 }
 
 /* Bottom playback bar */
