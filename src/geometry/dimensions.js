@@ -13,7 +13,7 @@ import {
 /**
  * Generates a crisp high-DPI canvas sprite pill for 3D architectural dimension callouts
  */
-function createLabelSprite(text, accentColor = '#205c5c') {
+function createLabelSprite(text, accentColor = '#215f5c') {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 128;
@@ -107,7 +107,7 @@ export function createDimensionCallouts(materials) {
   arrowWR.position.set(RIGHT_X - 0.014, dimY, 0);
   widthGroup.add(arrowWL, arrowWR);
 
-  const widthLabel = createLabelSprite('ANCHO · 1,50 m', '#205c5c');
+  const widthLabel = createLabelSprite('ANCHO · 1,50 m', '#215f5c');
   widthLabel.position.set(0, dimY + 0.068, 0.01);
   widthLabel.scale.set(0.38, 0.095, 1);
   widthGroup.add(widthLabel);
@@ -136,7 +136,7 @@ export function createDimensionCallouts(materials) {
   arrowHB.position.set(dimX, BOTTOM_Y + 0.014, 0);
   heightGroup.add(arrowHT, arrowHB);
 
-  const heightLabel = createLabelSprite('ALTO · 1,00 m', '#205c5c');
+  const heightLabel = createLabelSprite('ALTO · 1,00 m', '#215f5c');
   heightLabel.position.set(dimX - 0.145, FRAME_CENTER_Y, 0.01);
   heightLabel.scale.set(0.35, 0.088, 1);
   heightGroup.add(heightLabel);
