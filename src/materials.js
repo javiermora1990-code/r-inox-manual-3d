@@ -115,24 +115,26 @@ function createBrushedMetalTextures() {
 }
 
 /**
- * Generates a custom seamless studio softbox environment for PMREMGenerator.
- * Eliminates the harsh mid-horizon floor/wall split line that RoomEnvironment causes
- * on horizontal polished/brushed stainless steel cylinders.
+ * High-key product-photography studio for PMREMGenerator (white cyclorama look).
+ * Bright, seamless white dome + large white softboxes, plus matte BLACK flags so polished/brushed
+ * AISI 316 gets crisp dark edges and clean highlights instead of reading as flat grey plastic:
+ *  - horizontal tubes/wires (normals sweep the vertical plane) pick up the horizontal black bands,
+ *  - vertical tubes/wires (normals sweep the horizontal plane) pick up the vertical side flags.
+ * The dome gradient is continuous (no hard horizon), so horizontal tubes show no seam line.
  */
 export function createStudioEnvironment(renderer) {
   const envScene = new THREE.Scene();
 
-  // Smooth continuous vertical gradient dome (no abrupt horizon discontinuity!)
   const domeCanvas = document.createElement('canvas');
   domeCanvas.width = 64;
   domeCanvas.height = 512;
   const dCtx = domeCanvas.getContext('2d');
   const grad = dCtx.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0.0, '#dce6f2'); // overhead soft studio ceiling glow
-  grad.addColorStop(0.28, '#95a5b8'); // upper midtone
-  grad.addColorStop(0.50, '#5a6778'); // smooth continuous horizon transition
-  grad.addColorStop(0.72, '#323c4a'); // lower studio bounce
-  grad.addColorStop(1.0, '#181f29'); // deep dark floor bounce
+  grad.addColorStop(0.0, '#ffffff'); // ceiling
+  grad.addColorStop(0.3, '#f1f3f5');
+  grad.addColorStop(0.5, '#dfe3e7'); // soft, continuous horizon
+  grad.addColorStop(0.7, '#b9c0c8'); // light-grey studio floor bounce
+  grad.addColorStop(1.0, '#9aa2ab');
   dCtx.fillStyle = grad;
   dCtx.fillRect(0, 0, 64, 512);
 
@@ -142,48 +144,73 @@ export function createStudioEnvironment(renderer) {
   const domeMat = new THREE.MeshBasicMaterial({ map: domeTex, side: THREE.BackSide });
   envScene.add(new THREE.Mesh(domeGeo, domeMat));
 
-  // Helper: creates a feathered radial-gradient studio softbox panel
-  function createSoftbox(w, h, intensityHex, pos, lookAtPos) {
-    const sbCanvas = document.createElement('canvas');
-    sbCanvas.width = 256;
-    sbCanvas.height = 256;
-    const sCtx = sbCanvas.getContext('2d');
-    const rGrad = sCtx.createRadialGradient(128, 128, 12, 128, 128, 128);
-    rGrad.addColorStop(0.0, intensityHex);
-    rGrad.addColorStop(0.55, intensityHex);
-    rGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
-    sCtx.fillStyle = rGrad;
-    sCtx.fillRect(0, 0, 256, 256);
-
-    const tex = new THREE.CanvasTexture(sbCanvas);
+  // Feathered panel: radial falloff for softboxes (additive light), soft-edged rectangle for flags
+  function panelTexture(fill, feather) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    if (feather === 'radial') {
+      const g = ctx.createRadialGradient(128, 128, 12, 128, 128, 128);
+      g.addColorStop(0.0, fill);
+      g.addColorStop(0.55, fill);
+      g.addColorStop(1.0, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+    } else {
+      // Rectangle with feathered edges: the reflected flag edge stays defined but never collapses to a
+      // 1-px razor line on thin tubes (which shimmers / crawls with camera motion)
+      ctx.filter = 'blur(22px)';
+      ctx.fillStyle = fill;
+      ctx.fillRect(40, 40, 176, 176);
+    }
+    const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const mat = new THREE.MeshBasicMaterial({
-      map: tex,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide
-    });
-    const panel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    return tex;
+  }
+
+  function addPanel(w, h, fill, pos, lookAtPos, isFlag) {
+    const mat = isFlag
+      ? new THREE.MeshBasicMaterial({
+          map: panelTexture(fill, 'rect'),
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        })
+      : new THREE.MeshBasicMaterial({
+          map: panelTexture(fill, 'radial'),
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        });
+    // Flags: the feathered texture only fills ~70 % of the quad, so the quad is enlarged to keep the dark area
+    const k = isFlag ? 1.4 : 1;
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(w * k, h * k), mat);
     panel.position.copy(pos);
     panel.lookAt(lookAtPos);
+    panel.renderOrder = isFlag ? 2 : 1; // flags drawn over the softboxes
     envScene.add(panel);
   }
 
-  const origin = new THREE.Vector3(0, 0, 0);
-  // Long overhead diffuser strip (creates clean, smooth satin highlight along horizontal & vertical tubes)
-  createSoftbox(18, 6, 'rgba(255, 255, 255, 0.95)', new THREE.Vector3(0, 9.5, 4.5), origin);
-  // Soft front-left key softbox
-  createSoftbox(10, 8, 'rgba(235, 245, 255, 0.72)', new THREE.Vector3(-8, 4.5, 8.5), origin);
-  // Subtle front-right fill softbox
-  createSoftbox(10, 7, 'rgba(210, 226, 244, 0.45)', new THREE.Vector3(9, 2.0, 8.0), origin);
-  // Strong upper-back rim softbox for AISI 316 wire sparkle
-  createSoftbox(16, 6, 'rgba(220, 242, 255, 0.90)', new THREE.Vector3(1.5, 6.5, -9.0), origin);
-  // Gentle lower front bounce so underside of tubes transitions smoothly without banding
-  createSoftbox(16, 5, 'rgba(130, 148, 170, 0.42)', new THREE.Vector3(0, -6.5, 6.5), origin);
+  const o = new THREE.Vector3(0, 0, 0);
+  // --- White softboxes ---
+  addPanel(18, 6, 'rgba(255,255,255,1.0)', new THREE.Vector3(0, 9.5, 4.0), o, false); // overhead strip
+  addPanel(10, 9, 'rgba(255,255,255,0.85)', new THREE.Vector3(-8.5, 4.0, 8.0), o, false); // key, front-left
+  addPanel(9, 8, 'rgba(250,252,255,0.6)', new THREE.Vector3(9.0, 2.5, 7.5), o, false); // fill, front-right
+  addPanel(16, 6, 'rgba(255,255,255,0.9)', new THREE.Vector3(1.0, 6.5, -9.0), o, false); // back rim
+
+  // --- Black flags (negative fill) ---
+  // Low front band: dark lower edge on every horizontal tube and on the near-horizontal wires
+  addPanel(30, 4.5, 'rgba(10,11,13,1.0)', new THREE.Vector3(0, -2.8, 12.5), o, true);
+  // Tall side flags just off-axis: dark flanks on the vertical tubes and on the diagonal mesh wires
+  addPanel(5.5, 18, 'rgba(10,11,13,1.0)', new THREE.Vector3(-12.0, 1.0, 5.0), o, true);
+  addPanel(5.5, 18, 'rgba(10,11,13,1.0)', new THREE.Vector3(12.0, 1.0, 3.5), o, true);
+  // Thin upper-back band between ceiling strip and rim box: a dark line on top of horizontal tubes
+  addPanel(26, 2.2, 'rgba(14,15,18,0.95)', new THREE.Vector3(0, 11.0, -4.5), o, true);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envRT = pmrem.fromScene(envScene, 0.055);
+  const envRT = pmrem.fromScene(envScene, 0.04);
   pmrem.dispose();
   return envRT.texture;
 }
@@ -203,13 +230,14 @@ export function createMaterials() {
 
   // Marco tubular: Acero inoxidable cepillado satinado (metalness 0.9, roughness 0.28)
   const frameSteel = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#cfd6de'),
-    metalness: 0.9,
-    roughness: 0.30,
-    roughnessMap: brushedMap,
+    color: new THREE.Color('#dfe4e9'),
+    metalness: 0.95,
+    // Uniform roughness (no roughnessMap): the random brushed-grain rows varied the roughness along the
+    // tube and made the reflected edge of the black flags wobble while the camera moves.
+    roughness: 0.2,
     bumpMap: brushedMap,
     bumpScale: 0.00035,
-    envMapIntensity: 1.18
+    envMapIntensity: 1.1
   });
 
   // Malla: Acero inoxidable AISI 316 (metalness 0.95, roughness 0.22)
@@ -296,11 +324,11 @@ export function createMaterials() {
     roughness: 0.72
   });
 
-  // Estudio "infinito": piso mate oscuro que se funde radialmente con el fondo
+  // Estudio "infinito" blanco: piso gris muy claro que se funde radialmente con el fondo
   // (sin borde ni línea de horizonte visible). Sigue recibiendo sombras.
   // Lambert (purely diffuse): no grazing-angle specular glare from the rim lights in macro shots
   const studioFloor = new THREE.MeshLambertMaterial({
-    color: new THREE.Color('#2b2f35'),
+    color: new THREE.Color('#bfc4ca'),
     transparent: true,
     depthWrite: false
   });
@@ -336,19 +364,14 @@ export function createMaterials() {
       );
   };
 
-  // Cotas técnicas (verde petróleo luminoso Systema Safety)
+  // Cotas técnicas: verde Systema Safety oscurecido para contraste sobre el estudio claro
+  // (toneMapped: false → el color de marca sale exacto, sin el lavado del ACES)
   const dimensionLine = new THREE.MeshBasicMaterial({
-    color: new THREE.Color('#5eead4'),
-    transparent: true,
-    opacity: 0.92,
-    depthTest: true
-  });
-
-  const dimensionAccent = new THREE.MeshBasicMaterial({
-    color: new THREE.Color('#fbbf24'),
+    color: new THREE.Color('#1f7a6e'),
     transparent: true,
     opacity: 0.95,
-    depthTest: true
+    depthTest: true,
+    toneMapped: false
   });
 
   return {
@@ -364,7 +387,6 @@ export function createMaterials() {
     cutterHandleRed,
     cutterGripDark,
     studioFloor,
-    dimensionLine,
-    dimensionAccent
+    dimensionLine
   };
 }

@@ -53,7 +53,7 @@ const renderer = new THREE.WebGLRenderer({
 });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 0.95;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -61,14 +61,14 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // --- 3. Studio Scene, HDRI Environment & 3-Point Cinematographic Lighting ---
 const scene = new THREE.Scene();
 
-// Subtle dark studio gradient backdrop dome + soft depth fog
-scene.fog = new THREE.FogExp2('#0c1016', 0.085);
+// High-key white studio: soft depth fog in the backdrop's pearl grey, so floor and background melt together
+scene.fog = new THREE.FogExp2('#cfd3d8', 0.085);
 
 // Seamless studio softbox environment (eliminates hard horizon reflection line on horizontal tubes)
 scene.environment = createStudioEnvironment(renderer);
 
 // Key light (cool crisp studio softbox from front-upper-left)
-const keyLight = new THREE.DirectionalLight('#e8f1ff', 2.4);
+const keyLight = new THREE.DirectionalLight('#ffffff', 3.3);
 keyLight.position.set(-2.2, 3.2, 2.8);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(2048, 2048);
@@ -79,26 +79,26 @@ keyLight.shadow.camera.right = 1.6;
 keyLight.shadow.camera.top = 1.8;
 keyLight.shadow.camera.bottom = -0.6;
 keyLight.shadow.bias = -0.0004;
-keyLight.shadow.radius = 3.5;
+keyLight.shadow.radius = 4;
 scene.add(keyLight);
 
 // Strong Rim / Backlight to edge-outline the Ø 2 mm stainless steel wires dramatically
-const rimLight = new THREE.DirectionalLight('#9fd8ff', 2.8);
+const rimLight = new THREE.DirectionalLight('#f4f8ff', 1.6);
 rimLight.position.set(1.6, 2.4, -2.6);
 scene.add(rimLight);
 
 // Secondary warm-neutral rim from lower-left-back for braided wire specular sparkle
-const rimLow = new THREE.DirectionalLight('#dce9f5', 1.1);
+const rimLow = new THREE.DirectionalLight('#eef2f6', 0.7);
 rimLow.position.set(-1.8, 0.4, -1.8);
 scene.add(rimLow);
 
 // Soft studio fill light from front-right
-const fillLight = new THREE.DirectionalLight('#b4c8dc', 0.75);
+const fillLight = new THREE.DirectionalLight('#f2f5f8', 0.6);
 fillLight.position.set(2.4, 1.1, 2.2);
 scene.add(fillLight);
 
 // Subtle hemisphere ambient lift
-const hemiLight = new THREE.HemisphereLight('#c4d6e8', '#10151d', 0.42);
+const hemiLight = new THREE.HemisphereLight('#ffffff', '#c9ced4', 0.35);
 scene.add(hemiLight);
 
 // --- 4. Camera & OrbitControls ---
@@ -125,7 +125,7 @@ scene.add(floorMesh);
 
 // Subtle radial spotlight glow on studio floor beneath frame
 // (soft pool of light that grounds the frame and fades into the backdrop)
-const floorGlowLight = new THREE.SpotLight('#cdd6df', 11.0, 7.0, Math.PI / 4.2, 1.0, 1.6);
+const floorGlowLight = new THREE.SpotLight('#ffffff', 5.0, 7.0, Math.PI / 4.2, 1.0, 1.6);
 floorGlowLight.position.set(0, 3.2, 0.4);
 floorGlowLight.target.position.set(0, 0, 0);
 scene.add(floorGlowLight, floorGlowLight.target);

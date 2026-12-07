@@ -75,7 +75,7 @@ export const CHAPTERS = [
     end: 18,
     kicker: 'PASO 2 DE 6 · 11–18 s',
     title: 'Paso 2 — Fijación inicial (4 esquinas)',
-    subtitle: 'Sujeción con 8 bridas temporales (2 por esquina) manteniendo separación uniforme de medio diamante.'
+    subtitle: 'Sujeción con 8 bridas temporales (2 por esquina).'
   },
   {
     id: 'step3',

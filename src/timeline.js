@@ -203,10 +203,10 @@ export function createMasterTimeline({
   tl.set(
     camRig,
     {
-      px: -0.44,
+      px: -0.26,
       py: TOP_Y - 0.055,
       pz: 0.34,
-      tx: -0.34,
+      tx: -0.19,
       ty: TOP_Y - 0.032,
       tz: 0,
       fov: 35,
@@ -215,14 +215,16 @@ export function createMasterTimeline({
     0
   );
 
-  // Smooth horizontal macro glide across top tube & 60° vertical diamonds
+  // Smooth horizontal macro glide across top tube & 60° vertical diamonds.
+  // Travel halved (≈0.44 m instead of 0.86 m, same 4.85 s): at macro distance the old glide swept the tube
+  // across ~0.8 screen-widths/s at mid-move, which made the 7×7 braid shimmer and smear on the light studio.
   tl.to(
     camRig,
     {
-      px: 0.42,
+      px: 0.18,
       py: TOP_Y - 0.052,
       pz: 0.36,
-      tx: 0.32,
+      tx: 0.12,
       ty: TOP_Y - 0.036,
       tz: 0,
       duration: 4.85,

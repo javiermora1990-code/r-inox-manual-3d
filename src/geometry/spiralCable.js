@@ -581,7 +581,7 @@ export function makeStrandMaterial(base, strandTex, lays) {
     return c;
   };
   m.bumpMap = rep(strandTex.bump);
-  m.bumpScale = 2.0; // strand relief has to survive on a bright (white) background
+  m.bumpScale = 1.4; // readable braid relief without specular shimmer when the camera glides fast
   m.roughnessMap = rep(strandTex.rough);
   m.roughness = 1.0;
   m.map = rep(strandTex.color);

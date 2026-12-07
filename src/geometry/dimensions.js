@@ -7,29 +7,26 @@ import {
   BOTTOM_Y,
   LEFT_X,
   RIGHT_X,
-  TUBE_R,
-  INNER_TOP_Y,
-  INNER_LEFT_X,
-  HALF_DW
+  TUBE_R
 } from '../config.js';
 
 /**
  * Generates a crisp high-DPI canvas sprite pill for 3D architectural dimension callouts
  */
-function createLabelSprite(text, accentColor = '#5eead4') {
+function createLabelSprite(text, accentColor = '#1f7a6e') {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
 
-  // Rounded dark translucent pill
+  // Rounded white pill, accent border, anthracite text (legible on the light studio)
   const padX = 24;
   const padY = 20;
   const w = canvas.width - padX * 2;
   const h = canvas.height - padY * 2;
   const r = 18;
 
-  ctx.fillStyle = 'rgba(10, 15, 22, 0.86)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
   ctx.strokeStyle = accentColor;
   ctx.lineWidth = 4;
 
@@ -47,7 +44,7 @@ function createLabelSprite(text, accentColor = '#5eead4') {
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = '#f1f7fa';
+  ctx.fillStyle = '#1f262e';
   ctx.font = '600 40px "JetBrains Mono", "Inter", monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -55,10 +52,13 @@ function createLabelSprite(text, accentColor = '#5eead4') {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.anisotropy = 4;
+  tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.SpriteMaterial({
     map: tex,
     transparent: true,
-    depthTest: false
+    depthTest: false,
+    toneMapped: false, // pill keeps its exact white / anthracite / brand colours
+    fog: false
   });
   const sprite = new THREE.Sprite(mat);
   return sprite;
@@ -107,7 +107,7 @@ export function createDimensionCallouts(materials) {
   arrowWR.position.set(RIGHT_X - 0.014, dimY, 0);
   widthGroup.add(arrowWL, arrowWR);
 
-  const widthLabel = createLabelSprite('ANCHO · 1,50 m', '#5eead4');
+  const widthLabel = createLabelSprite('ANCHO · 1,50 m', '#1f7a6e');
   widthLabel.position.set(0, dimY + 0.068, 0.01);
   widthLabel.scale.set(0.38, 0.095, 1);
   widthGroup.add(widthLabel);
@@ -136,43 +136,15 @@ export function createDimensionCallouts(materials) {
   arrowHB.position.set(dimX, BOTTOM_Y + 0.014, 0);
   heightGroup.add(arrowHT, arrowHB);
 
-  const heightLabel = createLabelSprite('ALTO · 1,00 m', '#5eead4');
+  const heightLabel = createLabelSprite('ALTO · 1,00 m', '#1f7a6e');
   heightLabel.position.set(dimX - 0.145, FRAME_CENTER_Y, 0.01);
   heightLabel.scale.set(0.35, 0.088, 1);
   heightGroup.add(heightLabel);
   group.add(heightGroup);
 
-  // --- 3. Half-diamond gap callout (Paso 2 — top-left corner, exact tube-to-vertex span) ---
-  const gapGroup = new THREE.Group();
-  // Measure directly at the upper-left anchored side vertex (r = 11 -> y = FRAME_CENTER_Y + 5 * HALF_DH ≈ 1.151)
-  const gapY = INNER_TOP_Y - 0.107;
-  const gapX0 = INNER_LEFT_X;
-  const gapX1 = INNER_LEFT_X + HALF_DW;
-  const gapMidX = (gapX0 + gapX1) / 2;
-
-  const gBarGeo = new THREE.CylinderGeometry(0.0014, 0.0014, HALF_DW, 8);
-  const gBar = new THREE.Mesh(gBarGeo, materials.dimensionAccent);
-  gBar.rotation.z = Math.PI / 2;
-  gBar.position.set(gapMidX, gapY, 0.022);
-  gapGroup.add(gBar);
-
-  const gTickGeo = new THREE.CylinderGeometry(0.0011, 0.0011, 0.022, 8);
-  const gTick0 = new THREE.Mesh(gTickGeo, materials.dimensionAccent);
-  gTick0.position.set(gapX0, gapY, 0.022);
-  const gTick1 = new THREE.Mesh(gTickGeo, materials.dimensionAccent);
-  gTick1.position.set(gapX1, gapY, 0.022);
-  gapGroup.add(gTick0, gTick1);
-
-  // Place label cleanly to the right of the gap (never overlapping the vertical steel tube)
-  const gapLabel = createLabelSprite('½ DIAMANTE', '#fbbf24');
-  gapLabel.position.set(gapX1 + 0.115, gapY - 0.028, 0.03);
-  gapLabel.scale.set(0.20, 0.050, 1);
-  gapGroup.add(gapLabel);
-  group.add(gapGroup);
-
   const state = {
     frameDimProgress: 0, // 0..1 (Paso 1)
-    gapCalloutProgress: 0 // 0..1 (Paso 2)
+    gapCalloutProgress: 0 // kept only so the existing timeline tween stays valid (callout removed)
   };
 
   function update() {
@@ -185,13 +157,6 @@ export function createDimensionCallouts(materials) {
       materials.dimensionLine.opacity = fp * 0.92;
       widthLabel.material.opacity = fp;
       heightLabel.material.opacity = fp;
-    }
-
-    const gp = Math.max(0, Math.min(1, state.gapCalloutProgress));
-    gapGroup.visible = gp > 0.01;
-    if (gp > 0.01) {
-      materials.dimensionAccent.opacity = gp * 0.95;
-      gapLabel.material.opacity = gp;
     }
   }
 
