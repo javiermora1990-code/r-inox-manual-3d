@@ -11,6 +11,7 @@ import { createSpiralPerimeterCable } from './geometry/spiralCable.js';
 import { createDimensionCallouts } from './geometry/dimensions.js';
 import { createCableCutter } from './geometry/cutter.js';
 import { createMasterTimeline } from './timeline.js';
+import { createFreeCameraControls } from './freeCamera.js';
 
 // Self-hosted fonts (no Google Fonts dependency: works offline, e.g. at trade fairs)
 import '@fontsource/inter/latin-400.css';
@@ -44,6 +45,7 @@ const ui = {
   btnRestart: document.getElementById('btn-restart'),
   btnFreeCam: document.getElementById('btn-free-cam'),
   btnHideUi: document.getElementById('btn-hide-ui'),
+  btnChapters: document.getElementById('btn-chapters'),
   chapterTicks: document.getElementById('chapter-ticks'),
   chapterBtns: Array.from(document.querySelectorAll('.chap-btn'))
 };
@@ -65,7 +67,18 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
   alpha: true
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// Pixel ratio: 2 max on desktop. On touch devices (phones/tablets heat up) the canvas gets a pixel budget
+// instead, and drops further if the frame rate is low (see adaptQuality in the render loop).
+const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
+const MOBILE_PIXEL_BUDGET = 1.1e6;
+let qualityScale = 1;
+function targetPixelRatio(w, h) {
+  const dpr = window.devicePixelRatio || 1;
+  if (!isTouchDevice) return Math.min(dpr, 2);
+  const budget = Math.sqrt(MOBILE_PIXEL_BUDGET / Math.max(1, w * h));
+  return Math.max(1, Math.min(dpr, 2, budget) * qualityScale);
+}
+renderer.setPixelRatio(targetPixelRatio(window.innerWidth, window.innerHeight));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.95;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -202,6 +215,36 @@ window.__RINOX__ = { tl, director, scene, camera };
 window.__RINOX_LOOK__ = { renderer, productContrast, contactShadow, keyLight };
 
 // --- 8. Playback Controls & Cinema Mode (H) ---
+const freeCam = createFreeCameraControls({ camera, controls, canvasEl });
+
+// Render on demand: frames are only drawn while something changes (saves battery / heat on phones)
+let pendingFrames = 3;
+function requestRender(frames = 2) {
+  pendingFrames = Math.max(pendingFrames, frames);
+}
+
+// Wheel input updates OrbitControls immediately, before the next animation frame.
+controls.addEventListener('change', () => requestRender());
+
+// Single entry point for "3D Libre": on/off from the button, double click, Esc, play, chapters…
+function setFreeCam(next) {
+  if (next === director.isFreeCamera()) return;
+  director.setFreeCamera(next);
+  ui.btnFreeCam.classList.toggle('active', next);
+  ui.btnFreeCam.setAttribute('aria-pressed', String(next));
+  document.body.classList.toggle('free-cam', next);
+  if (next) {
+    freeCam.enter();
+  } else {
+    freeCam.exit();
+    // The animation takes its own camera back at once (even while paused)
+    director.applySceneState(tl.time());
+  }
+  syncPlayButton();
+  wakeControls();
+  requestRender();
+}
+
 function syncPlayButton() {
   const paused = tl.paused();
   ui.btnPlay.classList.toggle('is-paused', paused);
@@ -210,20 +253,15 @@ function syncPlayButton() {
 
 // Seek + play, refreshing scene/HUD immediately (GSAP's play(from) suppresses onUpdate on the seek itself)
 function playFrom(t) {
-  if (director.isFreeCamera()) {
-    director.setFreeCamera(false);
-    ui.btnFreeCam.classList.remove('active');
-  }
+  setFreeCam(false);
+  closeChaptersMenu();
   tl.play(t);
   director.applySceneState(t);
   syncPlayButton();
 }
 
 function togglePlay() {
-  if (director.isFreeCamera()) {
-    director.setFreeCamera(false);
-    ui.btnFreeCam.classList.remove('active');
-  }
+  setFreeCam(false);
   if (tl.time() >= TOTAL_DURATION - 0.05) {
     playFrom(0);
     return;
@@ -237,16 +275,25 @@ ui.btnPlay.addEventListener('click', togglePlay);
 
 ui.btnRestart.addEventListener('click', () => playFrom(0));
 
-ui.btnFreeCam.addEventListener('click', () => {
-  const next = !director.isFreeCamera();
-  director.setFreeCamera(next);
-  ui.btnFreeCam.classList.toggle('active', next);
-  syncPlayButton();
+ui.btnFreeCam.setAttribute('aria-pressed', 'false');
+ui.btnFreeCam.addEventListener('click', () => setFreeCam(!director.isFreeCamera()));
+
+// Chapters pop-up menu (landscape phones: the 8 chapter buttons do not fit in one row)
+function closeChaptersMenu() {
+  document.body.classList.remove('chapters-open');
+  ui.btnChapters.setAttribute('aria-expanded', 'false');
+}
+ui.btnChapters.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const open = !document.body.classList.contains('chapters-open');
+  document.body.classList.toggle('chapters-open', open);
+  ui.btnChapters.setAttribute('aria-expanded', String(open));
 });
 
 // "Ocultar" / H: hides the controls until the user clicks or taps the stage (mouse movement alone does not
 // bring them back, so it stays clean for presenting or screen recording)
 function toggleCinemaMode() {
+  closeChaptersMenu();
   document.body.classList.toggle('cinema-mode');
 }
 
@@ -255,11 +302,18 @@ ui.btnHideUi.addEventListener('click', (e) => {
   toggleCinemaMode();
 });
 
-stageEl.addEventListener('pointerdown', (e) => {
+// A tap/click anywhere but the bar brings the controls back (in portrait the whole panel is hidden)
+window.addEventListener('pointerdown', (e) => {
   if (document.body.classList.contains('cinema-mode') && !controlsBarEl.contains(e.target)) {
     document.body.classList.remove('cinema-mode');
   }
+  if (!e.target.closest?.('#chapters-row, #btn-chapters')) closeChaptersMenu();
+  // Touch or mouse decides which gesture guide is shown in "3D Libre"
+  document.body.classList.toggle('touch', e.pointerType === 'touch' || e.pointerType === 'pen');
+  lastPointerType = e.pointerType;
 });
+let lastPointerType = isTouchDevice ? 'touch' : 'mouse';
+document.body.classList.toggle('touch', isTouchDevice);
 
 // Auto-hiding controls: while playing, the bar fades out after a few seconds without activity and comes
 // back on any mouse movement, touch or key press. Never hides while paused or while the pointer is on the bar.
@@ -273,7 +327,8 @@ function scheduleControlsIdle() {
   controlsIdleTimer = setTimeout(() => {
     const keyboardFocusInBar =
       controlsBarEl.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
-    if (tl.paused() || pointerOnControls || keyboardFocusInBar) {
+    const menuOpen = document.body.classList.contains('chapters-open');
+    if (tl.paused() || pointerOnControls || keyboardFocusInBar || menuOpen) {
       scheduleControlsIdle();
     } else {
       document.body.classList.add('controls-idle');
@@ -305,6 +360,7 @@ ui.scrubber.addEventListener('input', () => {
   tl.time(t, false);
   director.applySceneState(t);
 });
+ui.scrubber.addEventListener('pointerdown', () => setFreeCam(false));
 ui.scrubber.addEventListener('pointerup', () => {
   ui.scrubber.blur();
   if (wasPlayingBeforeScrub && !director.isFreeCamera()) {
@@ -328,9 +384,14 @@ window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type !== 'range')) {
     return;
   }
+  // "3D Libre": arrows orbit, +/− zoom, 0 home view, Esc leaves
+  if (freeCam.onKeyDown(e)) return;
   const key = e.key.toLowerCase();
 
-  if (key === 'h') {
+  if (key === 'escape') {
+    closeChaptersMenu();
+    setFreeCam(false);
+  } else if (key === 'h') {
     if (e.shiftKey) {
       document.body.classList.toggle('ultra-clean');
     } else {
@@ -353,35 +414,127 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Allow mouse drag on canvas to automatically pause & switch to Free 3D inspection if user holds Shift
+window.addEventListener('keyup', (e) => freeCam.onKeyUp(e));
+
+// Double click on the scene toggles "3D Libre" (mouse only: on touch a quick double tap to wake the
+// controls would enter it by accident; there the "3D Libre" button is used)
 canvasEl.addEventListener('dblclick', () => {
-  const next = !director.isFreeCamera();
-  director.setFreeCamera(next);
-  ui.btnFreeCam.classList.toggle('active', next);
-  syncPlayButton();
+  if (lastPointerType !== 'mouse') return;
+  setFreeCam(!director.isFreeCamera());
 });
 
-// --- 9. Responsive 16:9 Stage Sizing ---
+// --- 9. Responsive layout & stage sizing ---
+// desktop: 16:9 stage with bands, controls over the image (as before)
+// compact (phone landscape): the scene fills the screen, one-row bar, chapters in a pop-up menu
+// Portrait keeps the HUD and controls over the full-height stage.
+const mqStacked = window.matchMedia('(max-aspect-ratio: 5/4)');
+const mqCompact = window.matchMedia('(min-aspect-ratio: 5/4) and (max-height: 540px)');
+let currentLayout = '';
+
+function applyLayout() {
+  const layout = mqStacked.matches ? 'stacked' : mqCompact.matches ? 'compact' : 'desktop';
+  if (layout === currentLayout) return;
+  currentLayout = layout;
+  ['desktop', 'compact', 'stacked'].forEach((l) => document.body.classList.toggle(`layout-${l}`, l === layout));
+  closeChaptersMenu();
+  wakeControls();
+}
+
+// Fraction of the original 16:9 width retained in portrait general views.
+const DESIGN_ASPECT = 16 / 9;
+const PORTRAIT_VISIBLE_WIDTH = 0.82;
+function framingZoom(time) {
+  let width = 1;
+  if (currentLayout === 'stacked') {
+    // Ease out for the cutter's long handles, then recover the general framing at the close.
+    const cutting = director.isFreeCamera() ? 0 :
+      THREE.MathUtils.smoothstep(time, 45, 46.6) * (1 - THREE.MathUtils.smoothstep(time, 52.1, 53.9));
+    width = THREE.MathUtils.lerp(PORTRAIT_VISIBLE_WIDTH, 1.12, cutting);
+  }
+  return Math.min(1, camera.aspect / (DESIGN_ASPECT * width));
+}
+const frameCenterInCamera = new THREE.Vector3();
+function updateFraming(time) {
+  const zoom = framingZoom(time);
+  let offset = 0;
+  if (currentLayout === 'stacked' && !director.isFreeCamera() && time > 53) {
+    // Shift the lens towards the frame as the horizontal brand composition comes in.
+    // The camera path and its orbit target stay under the timeline's control.
+    frameCenterInCamera.set(0, FRAME_CENTER_Y, 0);
+    camera.worldToLocal(frameCenterInCamera);
+    const blend = THREE.MathUtils.smoothstep(time, 53, 55.1);
+    offset = camera.getFilmWidth() * frameCenterInCamera.x / -frameCenterInCamera.z * blend;
+  }
+  if (zoom !== camera.zoom || offset !== camera.filmOffset) {
+    camera.zoom = zoom;
+    camera.filmOffset = offset;
+    camera.updateProjectionMatrix();
+  }
+}
 function resize() {
+  applyLayout();
   const rect = stageEl.getBoundingClientRect();
   const w = Math.max(1, Math.round(rect.width));
   const h = Math.max(1, Math.round(rect.height));
+  renderer.setPixelRatio(targetPixelRatio(w, h));
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
+  updateFraming(tl.time());
   camera.updateProjectionMatrix();
+  requestRender();
 }
 
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+new ResizeObserver(resize).observe(stageEl);
+mqStacked.addEventListener('change', resize);
+mqCompact.addEventListener('change', resize);
 resize();
+
+// Touch devices: if the frame rate stays low while playing, lower the resolution a little (down to 1x)
+let qualityFrames = 0;
+let qualityTime = 0;
+let slowWindows = 0;
+function adaptQuality(dt) {
+  if (!isTouchDevice || qualityScale <= 0.6 || !tl.isActive()) {
+    qualityFrames = qualityTime = 0;
+    return;
+  }
+  qualityFrames++;
+  qualityTime += dt;
+  if (qualityTime >= 2) {
+    const fps = qualityFrames / qualityTime;
+    qualityFrames = qualityTime = 0;
+    // two slow windows in a row (a single one can be a one-off hitch, e.g. a chapter jump)
+    slowWindows = fps < 40 ? slowWindows + 1 : 0;
+    if (slowWindows >= 2 && renderer.getPixelRatio() > 1) {
+      slowWindows = 0;
+      qualityScale = Math.max(0.6, qualityScale - 0.15);
+      resize();
+    }
+  }
+}
 
 // --- 10. Render Loop (60 fps) ---
 let shadowTick = 0;
 let shadowWasInView = false;
-function animate() {
+let lastFrameMs = performance.now();
+let lastRenderedTime = -1;
+function animate(now = performance.now()) {
   requestAnimationFrame(animate);
-  if (director.isFreeCamera()) {
-    controls.update();
-  }
+  const dt = Math.min(0.1, Math.max(0, (now - lastFrameMs) / 1000));
+  lastFrameMs = now;
+
+  // Something changes this frame? (timeline playing or seeked, camera moving in "3D Libre")
+  let changed = tl.isActive() || tl.time() !== lastRenderedTime;
+  if (director.isFreeCamera() && freeCam.tick(dt)) changed = true;
+  if (changed) requestRender(2); // a couple of extra frames so the contact shadow settles
+  if (pendingFrames <= 0) return;
+  pendingFrames--;
+  lastRenderedTime = tl.time();
+  updateFraming(lastRenderedTime);
+  adaptQuality(dt);
+
   // Contact shadow: every other frame (the mesh moves slowly; a 1-frame lag is invisible) and only when
   // the floor under the frame is in view (the frame's world matrices are current from the last render)
   // (on a cut from a close-up it updates at once, so a stale shadow is never shown)

@@ -2,7 +2,8 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#c9ced3" />
     <link rel="icon" type="image/svg+xml" href="/brand/systema-safety-icon.svg" />
     <title>Systema Safety — Manual de Montaje 3D · Ref. R-INOX</title>
     <link rel="stylesheet" href="/src/styles.css" />
@@ -54,6 +55,45 @@
           </div>
         </section>
 
+        <!-- Free 3D camera: on-screen orbit joystick, zoom and home view (visible only in "3D Libre") -->
+        <section id="freecam-panel" aria-label="Controles de la cámara libre">
+          <div class="fc-stick-group">
+            <div class="fc-kicker">Cámara libre</div>
+            <div
+              id="fc-joystick"
+              class="fc-joystick"
+              role="group"
+              tabindex="0"
+              aria-label="Orbitar la cámara: arrastra el mando o usa las flechas del teclado"
+            >
+              <svg class="fc-arrows" viewBox="0 0 100 100" aria-hidden="true">
+                <path d="M50 9 44 16h12zM50 91l-6-7h12zM9 50l7-6v12zM91 50l-7-6v12z" />
+              </svg>
+              <div class="fc-knob"></div>
+            </div>
+          </div>
+          <div class="fc-btn-group">
+            <button id="fc-zoom-in" class="ctrl-btn icon-btn fc-btn" title="Acercar (+)" aria-label="Acercar">
+              <svg class="icon icon-stroke" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+            </button>
+            <button id="fc-zoom-out" class="ctrl-btn icon-btn fc-btn" title="Alejar (−)" aria-label="Alejar">
+              <svg class="icon icon-stroke" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>
+            </button>
+            <button id="fc-home" class="ctrl-btn fc-btn fc-home" title="Vista inicial (0)" aria-label="Vista inicial">
+              <svg class="icon icon-stroke" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2.5 7.2 8 2.8l5.5 4.4M4 6.1v7h8v-7" />
+              </svg>
+              <span class="fc-home-label">Vista inicial</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Short gesture guide shown when entering "3D Libre"; fades out by itself -->
+        <div id="gesture-hint" role="status" aria-live="polite">
+          <span class="gh-touch">Arrastra para girar · Pellizca para zoom · Dos dedos para desplazar</span>
+          <span class="gh-mouse">Arrastra para girar · Rueda para zoom · Botón derecho para desplazar · Flechas y +/−</span>
+        </div>
+
         <!-- Hideable Bottom Playback & Chapter Bar -->
         <nav id="controls-bar" aria-label="Controles de reproducción">
           <div class="controls-top">
@@ -92,20 +132,34 @@
             <button
               id="btn-free-cam"
               class="ctrl-btn"
-              title="Cámara libre (Orbitar con ratón)"
+              title="Cámara libre: orbitar, zoom y vista inicial (doble clic en la escena)"
             >
               <svg class="icon icon-stroke" viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5z" />
                 <path d="M2.5 5 8 8.2 13.5 5M8 8.2v6" />
               </svg>
-              3D Libre
+              <span class="btn-label">3D Libre</span>
             </button>
 
-            <button id="btn-hide-ui" class="ctrl-btn" title="Ocultar controles (H)">
+            <button
+              id="btn-chapters"
+              class="ctrl-btn"
+              title="Capítulos"
+              aria-label="Capítulos"
+              aria-expanded="false"
+              aria-controls="chapters-row"
+            >
+              <svg class="icon icon-stroke" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2.5 4h11M2.5 8h11M2.5 12h7" />
+              </svg>
+              <span class="btn-label">Capítulos</span>
+            </button>
+
+            <button id="btn-hide-ui" class="ctrl-btn" title="Ocultar controles (H)" aria-label="Ocultar controles">
               <svg class="icon icon-stroke" viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M1.8 5.5V2.8h2.7M11.5 2.8h2.7v2.7M14.2 10.5v2.7h-2.7M4.5 13.2H1.8v-2.7" />
               </svg>
-              Ocultar
+              <span class="btn-label">Ocultar</span>
             </button>
           </div>
 
@@ -121,6 +175,7 @@
           </div>
         </nav>
       </div>
+
     </main>
 
     <script type="module" src="/src/main.js"></script>
