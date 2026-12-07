@@ -144,7 +144,6 @@ export function createDimensionCallouts(materials) {
 
   const state = {
     frameDimProgress: 0, // 0..1 (Paso 1)
-    gapCalloutProgress: 0 // kept only so the existing timeline tween stays valid (callout removed)
   };
 
   function update() {

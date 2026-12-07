@@ -171,6 +171,11 @@ export function createMasterTimeline({
       ui.hudTitle.textContent = currentChap.title;
       ui.hudSubtitle.textContent = currentChap.subtitle;
 
+      // Replay the label's entrance animation (CSS .hud-swap) on every step change
+      ui.stepHud.classList.remove('hud-swap');
+      void ui.stepHud.offsetWidth;
+      ui.stepHud.classList.add('hud-swap');
+
       ui.chapterBtns.forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.chapter === currentChap.id);
       });
@@ -196,7 +201,7 @@ export function createMasterTimeline({
   tl.set(meshNet.state, { spread: 1, pinch: 0, sagZ: 0 }, 0);
   tl.set(meshRig, { scale: 1, zOffset: 0, visible: 1 }, 0);
   tl.set(spiralCable.state, { progress: 1, ferruleScale: 1, tailsVisible: false, tailsFall: 0 }, 0);
-  tl.set(dimensions.state, { frameDimProgress: 0, gapCalloutProgress: 0 }, 0);
+  tl.set(dimensions.state, { frameDimProgress: 0 }, 0);
   tl.set(cutter.state, { visible: false, openAmount: 0.55 }, 0);
   tl.set(overlayRig, { fadeOpacity: 0, hudOpacity: 1, topBadgeOpacity: 1, endCardOpacity: 0 }, 0);
   tl.set(cableTies.allTies, { progress: 0, removeProgress: 0 }, 0);
@@ -337,9 +342,6 @@ export function createMasterTimeline({
     12.0
   );
 
-  // Show exact "½ DIAMANTE" spacing callout near top-left corner
-  tl.to(dimensions.state, { gapCalloutProgress: 1, duration: 0.65, ease: 'power2.out' }, 13.8);
-
   // Smoothly widen to show all 4 corners secured with the central pinch above HUD safe zone
   tl.to(
     camRig,
@@ -355,8 +357,6 @@ export function createMasterTimeline({
     },
     15.0
   );
-
-  tl.to(dimensions.state, { gapCalloutProgress: 0, duration: 0.55, ease: 'power2.in' }, 17.2);
 
   // -------------------------------------------------------------------------
   // PASO 3 (18.0 – 25.0 s): Fijación de los 4 lados + apertura homogénea 60°

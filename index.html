@@ -5,18 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/brand/systema-safety-icon.svg" />
     <title>Systema Safety — Manual de Montaje 3D · Ref. R-INOX</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
     <main id="viewport-shell">
       <div id="stage">
         <canvas id="webgl"></canvas>
+
+        <!-- Loading screen: hidden once shaders are compiled and the first frame is on screen -->
+        <div id="loader" role="status" aria-live="polite">
+          <img class="loader-logo" src="/brand/systema-safety-logo.svg" alt="Systema Safety" />
+          <div class="loader-bar"><span></span></div>
+          <div class="loader-text">Cargando manual de montaje 3D</div>
+        </div>
 
         <!-- Clean dip-to-white transition between Intro teaser and Step 1 -->
         <div id="fade-overlay" aria-hidden="true"></div>
@@ -32,10 +33,10 @@
         <section id="step-hud" class="hud-element" aria-live="polite">
           <div class="hud-accent"></div>
           <div class="hud-content">
-            <div id="hud-kicker" class="hud-kicker">MANUAL DE MONTAJE</div>
-            <h1 id="hud-title" class="hud-title">REDES DE ACERO INOXIDABLE</h1>
+            <div id="hud-kicker" class="hud-kicker">MANUAL DE MONTAJE · REF. R-INOX</div>
+            <h1 id="hud-title" class="hud-title">Redes de acero inoxidable</h1>
             <p id="hud-subtitle" class="hud-subtitle">
-              Ref. R-INOX · Malla flexible de cable AISI 316 · Apertura óptima 60°
+              Malla flexible AISI 316 con diamantes a 60° y enhebrado perimetral en espiral.
             </p>
           </div>
         </section>
@@ -56,11 +57,22 @@
         <!-- Hideable Bottom Playback & Chapter Bar -->
         <nav id="controls-bar" aria-label="Controles de reproducción">
           <div class="controls-top">
-            <button id="btn-play" class="ctrl-btn primary" title="Reproducir / Pausar (Espacio)">
-              <span id="icon-play" class="icon">❚❚</span>
+            <button id="btn-play" class="ctrl-btn primary" title="Reproducir / Pausar (Espacio)" aria-label="Pausar">
+              <svg class="icon icon-pause" viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="3.5" y="2.5" width="3" height="11" rx="1" />
+                <rect x="9.5" y="2.5" width="3" height="11" rx="1" />
+              </svg>
+              <svg class="icon icon-play" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M4.5 2.9v10.2c0 .7.8 1.1 1.4.7l7.6-5.1c.5-.3.5-1.1 0-1.4L5.9 2.2c-.6-.4-1.4 0-1.4.7z" />
+              </svg>
             </button>
 
-            <button id="btn-restart" class="ctrl-btn" title="Reiniciar (R)">↺</button>
+            <button id="btn-restart" class="ctrl-btn icon-btn" title="Reiniciar (R)" aria-label="Reiniciar">
+              <svg class="icon icon-stroke" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2.8 8a5.2 5.2 0 1 0 1.6-3.8" />
+                <path d="M2.6 1.9v3h3" />
+              </svg>
+            </button>
 
             <div class="scrubber-wrap">
               <input
@@ -82,10 +94,17 @@
               class="ctrl-btn"
               title="Cámara libre (Orbitar con ratón)"
             >
+              <svg class="icon icon-stroke" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5z" />
+                <path d="M2.5 5 8 8.2 13.5 5M8 8.2v6" />
+              </svg>
               3D Libre
             </button>
 
             <button id="btn-hide-ui" class="ctrl-btn" title="Modo Cine limpio (H)">
+              <svg class="icon icon-stroke" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M1.8 5.5V2.8h2.7M11.5 2.8h2.7v2.7M14.2 10.5v2.7h-2.7M4.5 13.2H1.8v-2.7" />
+              </svg>
               Ocultar UI <kbd>H</kbd>
             </button>
           </div>

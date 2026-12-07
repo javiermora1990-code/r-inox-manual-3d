@@ -11,6 +11,20 @@ import { createDimensionCallouts } from './geometry/dimensions.js';
 import { createCableCutter } from './geometry/cutter.js';
 import { createMasterTimeline } from './timeline.js';
 
+// Self-hosted fonts (no Google Fonts dependency: works offline, e.g. at trade fairs)
+import '@fontsource/inter/latin-400.css';
+import '@fontsource/inter/latin-500.css';
+import '@fontsource/inter/latin-600.css';
+import '@fontsource/jetbrains-mono/latin-400.css';
+import '@fontsource/jetbrains-mono/latin-500.css';
+import '@fontsource/jetbrains-mono/latin-600.css';
+
+// The 3D dimension labels are drawn on canvas once: make sure their font is ready first
+await Promise.all([
+  document.fonts.load('600 40px "JetBrains Mono"'),
+  document.fonts.load('500 16px "Inter"')
+]).catch(() => {});
+
 // --- 1. DOM References ---
 const stageEl = document.getElementById('stage');
 const canvasEl = document.getElementById('webgl');
@@ -26,7 +40,6 @@ const ui = {
   scrubber: document.getElementById('timeline-scrubber'),
   timecode: document.getElementById('timecode'),
   btnPlay: document.getElementById('btn-play'),
-  iconPlay: document.getElementById('icon-play'),
   btnRestart: document.getElementById('btn-restart'),
   btnFreeCam: document.getElementById('btn-free-cam'),
   btnHideUi: document.getElementById('btn-hide-ui'),
@@ -163,6 +176,8 @@ const director = createMasterTimeline({
 });
 
 const tl = director.timeline;
+// Hold at 0 s until the loading screen is gone (avoids stutter while shaders compile)
+tl.pause(0);
 
 // Expose handle on window for easy debugging / inspection
 window.__RINOX__ = { tl, director, scene, camera };
@@ -170,7 +185,19 @@ window.__RINOX__ = { tl, director, scene, camera };
 // --- 8. Playback Controls & Cinema Mode (H) ---
 function syncPlayButton() {
   const paused = tl.paused();
-  ui.iconPlay.textContent = paused ? '▶' : '❚❚';
+  ui.btnPlay.classList.toggle('is-paused', paused);
+  ui.btnPlay.setAttribute('aria-label', paused ? 'Reproducir' : 'Pausar');
+}
+
+// Seek + play, refreshing scene/HUD immediately (GSAP's play(from) suppresses onUpdate on the seek itself)
+function playFrom(t) {
+  if (director.isFreeCamera()) {
+    director.setFreeCamera(false);
+    ui.btnFreeCam.classList.remove('active');
+  }
+  tl.play(t);
+  director.applySceneState(t);
+  syncPlayButton();
 }
 
 function togglePlay() {
@@ -179,7 +206,8 @@ function togglePlay() {
     ui.btnFreeCam.classList.remove('active');
   }
   if (tl.time() >= TOTAL_DURATION - 0.05) {
-    tl.play(0);
+    playFrom(0);
+    return;
   } else {
     tl.paused(!tl.paused());
   }
@@ -188,14 +216,7 @@ function togglePlay() {
 
 ui.btnPlay.addEventListener('click', togglePlay);
 
-ui.btnRestart.addEventListener('click', () => {
-  if (director.isFreeCamera()) {
-    director.setFreeCamera(false);
-    ui.btnFreeCam.classList.remove('active');
-  }
-  tl.play(0);
-  syncPlayButton();
-});
+ui.btnRestart.addEventListener('click', () => playFrom(0));
 
 ui.btnFreeCam.addEventListener('click', () => {
   const next = !director.isFreeCamera();
@@ -235,14 +256,8 @@ ui.chapterBtns.forEach((btn) => {
   btn.addEventListener('click', () => {
     const chap = CHAPTERS.find((c) => c.id === btn.dataset.chapter);
     if (!chap) return;
-    if (director.isFreeCamera()) {
-      director.setFreeCamera(false);
-      ui.btnFreeCam.classList.remove('active');
-    }
     // Jump cleanly just past cut point for Step 1
-    const jumpTime = chap.id === 'step1' ? 5.05 : chap.start;
-    tl.play(jumpTime);
-    syncPlayButton();
+    playFrom(chap.id === 'step1' ? 5.05 : chap.start);
   });
 });
 
@@ -264,22 +279,15 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     togglePlay();
   } else if (key === 'r') {
-    tl.play(0);
-    syncPlayButton();
+    playFrom(0);
   } else if (key >= '1' && key <= '6') {
     const idx = parseInt(key, 10);
     const chap = CHAPTERS[idx];
     if (chap) {
-      director.setFreeCamera(false);
-      ui.btnFreeCam.classList.remove('active');
-      tl.play(chap.id === 'step1' ? 5.05 : chap.start);
-      syncPlayButton();
+      playFrom(chap.id === 'step1' ? 5.05 : chap.start);
     }
   } else if (key === '0') {
-    director.setFreeCamera(false);
-    ui.btnFreeCam.classList.remove('active');
-    tl.play(0);
-    syncPlayButton();
+    playFrom(0);
   }
 });
 
@@ -313,5 +321,17 @@ function animate() {
   renderer.render(scene, camera);
 }
 
+// --- 11. Startup: compile shaders behind the loading screen, then start at 0 s ---
 syncPlayButton();
+try {
+  await renderer.compileAsync(scene, camera);
+} catch (err) {
+  console.warn('Shader pre-compilation skipped:', err);
+}
 animate();
+requestAnimationFrame(() =>
+  requestAnimationFrame(() => {
+    document.body.classList.add('is-ready');
+    setTimeout(() => playFrom(0), 500);
+  })
+);

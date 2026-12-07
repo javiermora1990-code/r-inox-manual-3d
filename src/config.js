@@ -55,71 +55,71 @@ export const CHAPTERS = [
     label: 'Intro',
     start: 0,
     end: 5,
-    kicker: 'SYSTEMA SAFETY · REF. R-INOX',
-    title: 'REDES DE ACERO INOXIDABLE · MANUAL DE MONTAJE',
-    subtitle: 'Malla flexible AISI 316 con diamantes verticales a 60° y enhebrado perimetral en espiral.'
+    kicker: 'MANUAL DE MONTAJE · REF. R-INOX',
+    title: 'Redes de acero inoxidable',
+    subtitle: 'Malla flexible AISI 316 con diamantes a 60° y enhebrado perimetral en espiral.'
   },
   {
     id: 'step1',
     label: '1 · Replanteo',
     start: 5,
     end: 11,
-    kicker: 'PASO 1 DE 6 · 05–11 s',
-    title: 'Paso 1 — Medición y replanteo',
-    subtitle: 'Verificación de ancho (1,50 m) y alto (1,00 m) del marco Ø 42,4 mm. Presentación de la red flexible.'
+    kicker: 'PASO 1 DE 6',
+    title: 'Medición y replanteo',
+    subtitle: 'Comprobar ancho (1,50 m) y alto (1,00 m) del marco Ø 42,4 mm y presentar la red.'
   },
   {
     id: 'step2',
     label: '2 · Esquinas',
     start: 11,
     end: 18,
-    kicker: 'PASO 2 DE 6 · 11–18 s',
-    title: 'Paso 2 — Fijación inicial (4 esquinas)',
-    subtitle: 'Sujeción con 8 bridas temporales (2 por esquina).'
+    kicker: 'PASO 2 DE 6',
+    title: 'Fijación de las 4 esquinas',
+    subtitle: 'Sujetar cada esquina con 2 bridas temporales (8 en total).'
   },
   {
     id: 'step3',
     label: '3 · 4 Lados',
     start: 18,
     end: 25,
-    kicker: 'PASO 3 DE 6 · 18–25 s',
-    title: 'Paso 3 — Fijación de los 4 lados',
-    subtitle: 'Colocación perimetral de bridas mientras la malla despliega su apertura homogénea de 60°.'
+    kicker: 'PASO 3 DE 6',
+    title: 'Fijación de los 4 lados',
+    subtitle: 'Repartir bridas por el perímetro hasta abrir la malla a 60°.'
   },
   {
     id: 'step4',
     label: '4 · Espiral',
     start: 25,
     end: 39,
-    kicker: 'PASO 4 DE 6 · 25–39 s',
-    title: 'Paso 4 — Enhebrado en espiral (tensión unidireccional)',
-    subtitle: 'Cable perimetral alrededor del tubo y a través de cada ojal manteniendo siempre la misma dirección.'
+    kicker: 'PASO 4 DE 6',
+    title: 'Enhebrado en espiral',
+    subtitle: 'Pasar el cable alrededor del tubo y por cada ojal, siempre en el mismo sentido.'
   },
   {
     id: 'step5',
     label: '5 · Sin Bridas',
     start: 39,
     end: 45,
-    kicker: 'PASO 5 DE 6 · 39–45 s',
-    title: 'Paso 5 — Retirada de bridas temporales',
-    subtitle: 'Extracción secuencial de todas las bridas. La red queda sustentada únicamente por el cable perimetral.'
+    kicker: 'PASO 5 DE 6',
+    title: 'Retirada de bridas',
+    subtitle: 'Quitar las bridas temporales: la red queda sujeta por el cable perimetral.'
   },
   {
     id: 'step6',
     label: '6 · Corte',
     start: 45,
     end: 53,
-    kicker: 'PASO 6 DE 6 · 45–53 s',
-    title: 'Paso 6 — Corte al ras y acabado',
-    subtitle: 'Corte limpio del excedente al ras del casquillo de cierre con cizalla, evitando filamentos afilados.'
+    kicker: 'PASO 6 DE 6',
+    title: 'Corte al ras',
+    subtitle: 'Cortar el sobrante al ras del casquillo de cierre, sin dejar puntas.'
   },
   {
     id: 'outro',
     label: 'Cierre',
     start: 53,
     end: 58,
-    kicker: 'MONTAJE COMPLETADO · 53–58 s',
-    title: 'Instalación finalizada · Ref. R-INOX',
-    subtitle: 'Tensión uniforme a 60° y acabado seguro en acero inoxidable AISI 316.'
+    kicker: 'MONTAJE COMPLETADO',
+    title: 'Instalación finalizada',
+    subtitle: 'Red R-INOX tensada a 60° en acero inoxidable AISI 316.'
   }
 ];
