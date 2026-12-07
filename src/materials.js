@@ -1,0 +1,370 @@
+import * as THREE from 'three';
+
+/**
+ * Procedural 7x7 helical braided stainless steel wire bump + roughness maps
+ * Gives crisp macro realism without external image dependencies.
+ */
+function createBraidedWireTextures() {
+  const size = 256;
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bCtx = bumpCanvas.getContext('2d');
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = size;
+  roughCanvas.height = size;
+  const rCtx = roughCanvas.getContext('2d');
+
+  const bImg = bCtx.createImageData(size, size);
+  const rImg = rCtx.createImageData(size, size);
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const v = y / size;
+
+      // 7-strand helical lay pattern
+      const phase = (u * 7.0 + v * 14.0) * Math.PI * 2;
+      const strand = 0.5 + 0.5 * Math.sin(phase);
+      const ridge = Math.pow(strand, 0.65);
+
+      // Fine secondary micro-wires inside each strand
+      const subPhase = (u * 21.0 - v * 28.0) * Math.PI * 2;
+      const sub = 0.5 + 0.5 * Math.sin(subPhase);
+
+      const h = Math.min(255, Math.max(0, Math.round((ridge * 0.8 + sub * 0.2) * 255)));
+      // Grooves slightly rougher, crowns shinier
+      const rough = Math.min(255, Math.max(0, Math.round((0.18 + (1 - ridge) * 0.24) * 255)));
+
+      const idx = (y * size + x) * 4;
+      bImg.data[idx] = h;
+      bImg.data[idx + 1] = h;
+      bImg.data[idx + 2] = h;
+      bImg.data[idx + 3] = 255;
+
+      rImg.data[idx] = rough;
+      rImg.data[idx + 1] = rough;
+      rImg.data[idx + 2] = rough;
+      rImg.data[idx + 3] = 255;
+    }
+  }
+
+  bCtx.putImageData(bImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.repeat.set(1, 18);
+  bumpMap.anisotropy = 8;
+
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(1, 18);
+  roughnessMap.anisotropy = 8;
+
+  return { bumpMap, roughnessMap };
+}
+
+/**
+ * Procedural satin brushed stainless steel texture (100% seamlessly tiled across X and Y
+ * so cylindrical tubes NEVER show a longitudinal seam line).
+ */
+function createBrushedMetalTextures() {
+  const w = 512;
+  const h = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#4c4c4c';
+  ctx.fillRect(0, 0, w, h);
+
+  // Fine continuous directional grain wrapped seamlessly across both edges
+  for (let i = 0; i < 3600; i++) {
+    const y = Math.random() * h;
+    const len = 60 + Math.random() * 220;
+    const x = Math.random() * w;
+    const lum = 58 + Math.floor(Math.random() * 54);
+    ctx.strokeStyle = `rgba(${lum}, ${lum}, ${lum}, 0.22)`;
+    ctx.lineWidth = 0.7 + Math.random() * 1.0;
+
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + len, y);
+    ctx.stroke();
+
+    // Seamless horizontal wrap-around so x=0 and x=w match pixel-for-pixel
+    if (x + len > w) {
+      ctx.beginPath();
+      ctx.moveTo(x - w, y);
+      ctx.lineTo(x + len - w, y);
+      ctx.stroke();
+    }
+  }
+
+  const map = new THREE.CanvasTexture(canvas);
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(4, 2);
+  map.anisotropy = 8;
+  return map;
+}
+
+/**
+ * Generates a custom seamless studio softbox environment for PMREMGenerator.
+ * Eliminates the harsh mid-horizon floor/wall split line that RoomEnvironment causes
+ * on horizontal polished/brushed stainless steel cylinders.
+ */
+export function createStudioEnvironment(renderer) {
+  const envScene = new THREE.Scene();
+
+  // Smooth continuous vertical gradient dome (no abrupt horizon discontinuity!)
+  const domeCanvas = document.createElement('canvas');
+  domeCanvas.width = 64;
+  domeCanvas.height = 512;
+  const dCtx = domeCanvas.getContext('2d');
+  const grad = dCtx.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0.0, '#dce6f2'); // overhead soft studio ceiling glow
+  grad.addColorStop(0.28, '#95a5b8'); // upper midtone
+  grad.addColorStop(0.50, '#5a6778'); // smooth continuous horizon transition
+  grad.addColorStop(0.72, '#323c4a'); // lower studio bounce
+  grad.addColorStop(1.0, '#181f29'); // deep dark floor bounce
+  dCtx.fillStyle = grad;
+  dCtx.fillRect(0, 0, 64, 512);
+
+  const domeTex = new THREE.CanvasTexture(domeCanvas);
+  domeTex.colorSpace = THREE.SRGBColorSpace;
+  const domeGeo = new THREE.SphereGeometry(20, 32, 32);
+  const domeMat = new THREE.MeshBasicMaterial({ map: domeTex, side: THREE.BackSide });
+  envScene.add(new THREE.Mesh(domeGeo, domeMat));
+
+  // Helper: creates a feathered radial-gradient studio softbox panel
+  function createSoftbox(w, h, intensityHex, pos, lookAtPos) {
+    const sbCanvas = document.createElement('canvas');
+    sbCanvas.width = 256;
+    sbCanvas.height = 256;
+    const sCtx = sbCanvas.getContext('2d');
+    const rGrad = sCtx.createRadialGradient(128, 128, 12, 128, 128, 128);
+    rGrad.addColorStop(0.0, intensityHex);
+    rGrad.addColorStop(0.55, intensityHex);
+    rGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
+    sCtx.fillStyle = rGrad;
+    sCtx.fillRect(0, 0, 256, 256);
+
+    const tex = new THREE.CanvasTexture(sbCanvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    panel.position.copy(pos);
+    panel.lookAt(lookAtPos);
+    envScene.add(panel);
+  }
+
+  const origin = new THREE.Vector3(0, 0, 0);
+  // Long overhead diffuser strip (creates clean, smooth satin highlight along horizontal & vertical tubes)
+  createSoftbox(18, 6, 'rgba(255, 255, 255, 0.95)', new THREE.Vector3(0, 9.5, 4.5), origin);
+  // Soft front-left key softbox
+  createSoftbox(10, 8, 'rgba(235, 245, 255, 0.72)', new THREE.Vector3(-8, 4.5, 8.5), origin);
+  // Subtle front-right fill softbox
+  createSoftbox(10, 7, 'rgba(210, 226, 244, 0.45)', new THREE.Vector3(9, 2.0, 8.0), origin);
+  // Strong upper-back rim softbox for AISI 316 wire sparkle
+  createSoftbox(16, 6, 'rgba(220, 242, 255, 0.90)', new THREE.Vector3(1.5, 6.5, -9.0), origin);
+  // Gentle lower front bounce so underside of tubes transitions smoothly without banding
+  createSoftbox(16, 5, 'rgba(130, 148, 170, 0.42)', new THREE.Vector3(0, -6.5, 6.5), origin);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envRT = pmrem.fromScene(envScene, 0.055);
+  pmrem.dispose();
+  return envRT.texture;
+}
+
+export function createMaterials() {
+  const wireTex = createBraidedWireTextures();
+  const brushedMap = createBrushedMetalTextures();
+
+  // Spiral cable gets higher longitudinal repeat because it's ~6 m long
+  const spiralBump = wireTex.bumpMap.clone();
+  spiralBump.needsUpdate = true;
+  spiralBump.repeat.set(2, 260);
+
+  const spiralRough = wireTex.roughnessMap.clone();
+  spiralRough.needsUpdate = true;
+  spiralRough.repeat.set(2, 260);
+
+  // Marco tubular: Acero inoxidable cepillado satinado (metalness 0.9, roughness 0.28)
+  const frameSteel = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#cfd6de'),
+    metalness: 0.9,
+    roughness: 0.30,
+    roughnessMap: brushedMap,
+    bumpMap: brushedMap,
+    bumpScale: 0.00035,
+    envMapIntensity: 1.18
+  });
+
+  // Malla: Acero inoxidable AISI 316 (metalness 0.95, roughness 0.22)
+  // (algo más claro que el cable perimetral, pero sin quemarse a blanco: el trenzado 7×7 tiene que leerse)
+  const meshCable = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#b8c2cc'),
+    metalness: 0.88,
+    roughness: 0.28,
+    bumpMap: wireTex.bumpMap,
+    bumpScale: 0.0009,
+    roughnessMap: wireTex.roughnessMap,
+    envMapIntensity: 1.15
+  });
+
+  // Cable perimetral: AISI 316. Tono base más oscuro y menos reflexión que la malla para que no se
+  // queme a blanco con ACES y se lea (con su trenzado 7×7) sobre fondo blanco.
+  const spiralCable = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#aab4bf'),
+    metalness: 0.88,
+    roughness: 0.3,
+    bumpMap: spiralBump,
+    bumpScale: 0.001,
+    roughnessMap: spiralRough,
+    envMapIntensity: 1.1
+  });
+
+  // Casquillos/férulas: ligeramente más mate (metalness 0.85, roughness 0.35)
+  const ferruleSteel = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#aeb7c2'),
+    metalness: 0.85,
+    roughness: 0.35,
+    envMapIntensity: 1.15
+  });
+
+  // Terminaciones ojal acero (eyelet-end): acero inoxidable satinado estampado AISI 316
+  const eyeletEndSteel = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#d2dbe4'),
+    metalness: 0.9,
+    roughness: 0.25,
+    envMapIntensity: 1.3
+  });
+
+  // Casquillo de cierre inferior (destaca limpiamente en Paso 5 y Paso 6)
+  const closingFerrule = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#bcc6d1'),
+    metalness: 0.87,
+    roughness: 0.3,
+    envMapIntensity: 1.25
+  });
+
+  // Bridas temporales: nylon negro opaco, satinado (un leve clearcoat marca el volumen sobre fondos oscuros)
+  const cableTie = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#1a1b1d'),
+    metalness: 0.0,
+    roughness: 0.5,
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.45,
+    envMapIntensity: 1.0
+  });
+
+  // Cizalla (Paso 6): cabeza de acero oscuro + mangos rojos ergonómicos
+  const cutterSteel = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#2c333c'),
+    metalness: 0.88,
+    roughness: 0.34,
+    envMapIntensity: 1.2
+  });
+
+  const cutterBladeEdge = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#9aa4b0'),
+    metalness: 0.92,
+    roughness: 0.22
+  });
+
+  const cutterHandleRed = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#c8232c'),
+    metalness: 0.05,
+    roughness: 0.48
+  });
+
+  const cutterGripDark = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#191d22'),
+    metalness: 0.05,
+    roughness: 0.72
+  });
+
+  // Estudio "infinito": piso mate oscuro que se funde radialmente con el fondo
+  // (sin borde ni línea de horizonte visible). Sigue recibiendo sombras.
+  // Lambert (purely diffuse): no grazing-angle specular glare from the rim lights in macro shots
+  const studioFloor = new THREE.MeshLambertMaterial({
+    color: new THREE.Color('#2b2f35'),
+    transparent: true,
+    depthWrite: false
+  });
+  studioFloor.userData.fade = {
+    center: { value: new THREE.Vector2(0, 0.15) },
+    inner: { value: 1.1 },
+    outer: { value: 4.2 }
+  };
+  studioFloor.onBeforeCompile = (shader) => {
+    const fade = studioFloor.userData.fade;
+    shader.uniforms.uFadeCenter = fade.center;
+    shader.uniforms.uFadeInner = fade.inner;
+    shader.uniforms.uFadeOuter = fade.outer;
+
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFloorWorld;')
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvFloorWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vFloorWorld;\nuniform vec2 uFadeCenter;\nuniform float uFadeInner;\nuniform float uFadeOuter;'
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        `#include <dithering_fragment>
+        float floorDist = length(vFloorWorld.xz - uFadeCenter);
+        float floorFade = 1.0 - smoothstep(uFadeInner, uFadeOuter, floorDist);
+        gl_FragColor.a *= floorFade * floorFade;`
+      );
+  };
+
+  // Cotas técnicas (verde petróleo luminoso Systema Safety)
+  const dimensionLine = new THREE.MeshBasicMaterial({
+    color: new THREE.Color('#5eead4'),
+    transparent: true,
+    opacity: 0.92,
+    depthTest: true
+  });
+
+  const dimensionAccent = new THREE.MeshBasicMaterial({
+    color: new THREE.Color('#fbbf24'),
+    transparent: true,
+    opacity: 0.95,
+    depthTest: true
+  });
+
+  return {
+    frameSteel,
+    meshCable,
+    spiralCable,
+    ferruleSteel,
+    eyeletEndSteel,
+    closingFerrule,
+    cableTie,
+    cutterSteel,
+    cutterBladeEdge,
+    cutterHandleRed,
+    cutterGripDark,
+    studioFloor,
+    dimensionLine,
+    dimensionAccent
+  };
+}

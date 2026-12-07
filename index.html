@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Systema Safety — Manual de Montaje 3D · Ref. R-INOX</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <main id="viewport-shell">
+      <div id="stage">
+        <canvas id="webgl"></canvas>
+
+        <!-- Clean dip-to-dark transition between Intro teaser and Step 1 -->
+        <div id="fade-overlay" aria-hidden="true"></div>
+
+        <!-- Subtle top-right spec badge -->
+        <div id="top-badge" class="hud-element">
+          <span class="brand-dot"></span>
+          <span class="brand-name">systema <strong>SAFETY</strong></span>
+          <span class="sep">|</span>
+          <span class="ref-code">REF. R-INOX · AISI 316 · 60°</span>
+        </div>
+
+        <!-- Minimalist technical HUD label (bottom-left) -->
+        <section id="step-hud" class="hud-element" aria-live="polite">
+          <div class="hud-accent"></div>
+          <div class="hud-content">
+            <div id="hud-kicker" class="hud-kicker">MANUAL DE MONTAJE</div>
+            <h1 id="hud-title" class="hud-title">REDES DE ACERO INOXIDABLE</h1>
+            <p id="hud-subtitle" class="hud-subtitle">
+              Ref. R-INOX · Malla flexible de cable AISI 316 · Apertura óptima 60°
+            </p>
+          </div>
+        </section>
+
+        <!-- Clean End Card (53-58s) -->
+        <section id="end-card" class="hud-element" aria-hidden="true">
+          <div class="end-card-inner">
+            <div class="end-logo-mark">
+              <svg viewBox="0 0 40 40" width="38" height="38" fill="none">
+                <circle cx="20" cy="20" r="18" stroke="#3aa899" stroke-width="2.5" />
+                <path
+                  d="M11 14H29M11 20H29M11 26H29M14 14L20 20L14 26M26 14L20 20L26 26"
+                  stroke="#e8f3f1"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <div class="end-brand-text">
+                <span class="end-brand-main">systēma</span>
+                <span class="end-brand-sub">SAFETY</span>
+              </div>
+            </div>
+            <div class="end-divider"></div>
+            <div class="end-meta">
+              <span class="end-ref">Ref. R-INOX</span>
+              <span class="end-dot">·</span>
+              <span class="end-url">www.systemasafety.com</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Hideable Bottom Playback & Chapter Bar -->
+        <nav id="controls-bar" aria-label="Controles de reproducción">
+          <div class="controls-top">
+            <button id="btn-play" class="ctrl-btn primary" title="Reproducir / Pausar (Espacio)">
+              <span id="icon-play" class="icon">❚❚</span>
+            </button>
+
+            <button id="btn-restart" class="ctrl-btn" title="Reiniciar (R)">↺</button>
+
+            <div class="scrubber-wrap">
+              <input
+                id="timeline-scrubber"
+                type="range"
+                min="0"
+                max="58"
+                step="0.01"
+                value="0"
+                aria-label="Progreso de la animación"
+              />
+              <div id="chapter-ticks" class="chapter-ticks"></div>
+            </div>
+
+            <div id="timecode" class="timecode">00.0 / 58.0 s</div>
+
+            <button
+              id="btn-free-cam"
+              class="ctrl-btn"
+              title="Cámara libre (Orbitar con ratón)"
+            >
+              3D Libre
+            </button>
+
+            <button id="btn-hide-ui" class="ctrl-btn" title="Modo Cine limpio (H)">
+              Ocultar UI <kbd>H</kbd>
+            </button>
+          </div>
+
+          <div class="chapters-row" id="chapters-row">
+            <button class="chap-btn active" data-chapter="intro">Intro</button>
+            <button class="chap-btn" data-chapter="step1">1 · Replanteo</button>
+            <button class="chap-btn" data-chapter="step2">2 · Esquinas</button>
+            <button class="chap-btn" data-chapter="step3">3 · 4 Lados</button>
+            <button class="chap-btn" data-chapter="step4">4 · Espiral</button>
+            <button class="chap-btn" data-chapter="step5">5 · Sin Bridas</button>
+            <button class="chap-btn" data-chapter="step6">6 · Corte</button>
+            <button class="chap-btn" data-chapter="outro">Cierre</button>
+          </div>
+        </nav>
+      </div>
+    </main>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

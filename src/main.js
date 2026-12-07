@@ -1,0 +1,317 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+
+import { CHAPTERS, TOTAL_DURATION, FRAME_CENTER_Y } from './config.js';
+import { createMaterials, createStudioEnvironment } from './materials.js';
+import { createTubularFrame } from './geometry/frame.js';
+import { createFlexibleMeshNet } from './geometry/meshNet.js';
+import { createCableTies } from './geometry/cableTies.js';
+import { createSpiralPerimeterCable } from './geometry/spiralCable.js';
+import { createDimensionCallouts } from './geometry/dimensions.js';
+import { createCableCutter } from './geometry/cutter.js';
+import { createMasterTimeline } from './timeline.js';
+
+// --- 1. DOM References ---
+const stageEl = document.getElementById('stage');
+const canvasEl = document.getElementById('webgl');
+
+const ui = {
+  fadeOverlay: document.getElementById('fade-overlay'),
+  topBadge: document.getElementById('top-badge'),
+  stepHud: document.getElementById('step-hud'),
+  hudKicker: document.getElementById('hud-kicker'),
+  hudTitle: document.getElementById('hud-title'),
+  hudSubtitle: document.getElementById('hud-subtitle'),
+  endCard: document.getElementById('end-card'),
+  scrubber: document.getElementById('timeline-scrubber'),
+  timecode: document.getElementById('timecode'),
+  btnPlay: document.getElementById('btn-play'),
+  iconPlay: document.getElementById('icon-play'),
+  btnRestart: document.getElementById('btn-restart'),
+  btnFreeCam: document.getElementById('btn-free-cam'),
+  btnHideUi: document.getElementById('btn-hide-ui'),
+  chapterTicks: document.getElementById('chapter-ticks'),
+  chapterBtns: Array.from(document.querySelectorAll('.chap-btn'))
+};
+
+// Populate chapter tick marks on scrubber
+CHAPTERS.forEach((chap) => {
+  if (chap.start > 0) {
+    const tick = document.createElement('div');
+    tick.className = 'chapter-tick';
+    tick.style.left = `${(chap.start / TOTAL_DURATION) * 100}%`;
+    ui.chapterTicks.appendChild(tick);
+  }
+});
+
+// --- 2. Renderer (WebGL2, ACESFilmicToneMapping, PCFSoftShadowMap) ---
+const renderer = new THREE.WebGLRenderer({
+  canvas: canvasEl,
+  antialias: true,
+  powerPreference: 'high-performance',
+  alpha: true
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+// --- 3. Studio Scene, HDRI Environment & 3-Point Cinematographic Lighting ---
+const scene = new THREE.Scene();
+
+// Subtle dark studio gradient backdrop dome + soft depth fog
+scene.fog = new THREE.FogExp2('#0c1016', 0.085);
+
+// Seamless studio softbox environment (eliminates hard horizon reflection line on horizontal tubes)
+scene.environment = createStudioEnvironment(renderer);
+
+// Key light (cool crisp studio softbox from front-upper-left)
+const keyLight = new THREE.DirectionalLight('#e8f1ff', 2.4);
+keyLight.position.set(-2.2, 3.2, 2.8);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.near = 0.5;
+keyLight.shadow.camera.far = 9.0;
+keyLight.shadow.camera.left = -1.6;
+keyLight.shadow.camera.right = 1.6;
+keyLight.shadow.camera.top = 1.8;
+keyLight.shadow.camera.bottom = -0.6;
+keyLight.shadow.bias = -0.0004;
+keyLight.shadow.radius = 3.5;
+scene.add(keyLight);
+
+// Strong Rim / Backlight to edge-outline the Ø 2 mm stainless steel wires dramatically
+const rimLight = new THREE.DirectionalLight('#9fd8ff', 2.8);
+rimLight.position.set(1.6, 2.4, -2.6);
+scene.add(rimLight);
+
+// Secondary warm-neutral rim from lower-left-back for braided wire specular sparkle
+const rimLow = new THREE.DirectionalLight('#dce9f5', 1.1);
+rimLow.position.set(-1.8, 0.4, -1.8);
+scene.add(rimLow);
+
+// Soft studio fill light from front-right
+const fillLight = new THREE.DirectionalLight('#b4c8dc', 0.75);
+fillLight.position.set(2.4, 1.1, 2.2);
+scene.add(fillLight);
+
+// Subtle hemisphere ambient lift
+const hemiLight = new THREE.HemisphereLight('#c4d6e8', '#10151d', 0.42);
+scene.add(hemiLight);
+
+// --- 4. Camera & OrbitControls ---
+const camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.02, 25);
+const controls = new OrbitControls(camera, canvasEl);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 0.22;
+controls.maxDistance = 4.8;
+controls.target.set(0, FRAME_CENTER_Y, 0);
+controls.enabled = false;
+
+// --- 5. Materials & Studio Floor ---
+const materials = createMaterials();
+
+// Large floor plane: its edge is never seen because the material fades radially to transparent
+const floorGeo = new THREE.PlaneGeometry(14, 14, 1, 1);
+const floorMesh = new THREE.Mesh(floorGeo, materials.studioFloor);
+floorMesh.rotation.x = -Math.PI / 2;
+floorMesh.position.y = 0;
+floorMesh.receiveShadow = true;
+floorMesh.renderOrder = -1;
+scene.add(floorMesh);
+
+// Subtle radial spotlight glow on studio floor beneath frame
+// (soft pool of light that grounds the frame and fades into the backdrop)
+const floorGlowLight = new THREE.SpotLight('#cdd6df', 11.0, 7.0, Math.PI / 4.2, 1.0, 1.6);
+floorGlowLight.position.set(0, 3.2, 0.4);
+floorGlowLight.target.position.set(0, 0, 0);
+scene.add(floorGlowLight, floorGlowLight.target);
+
+// --- 6. Build All R-INOX Assembly Geometry ---
+const assemblyRoot = new THREE.Group();
+scene.add(assemblyRoot);
+
+const frame = createTubularFrame(materials);
+const meshNet = createFlexibleMeshNet(materials);
+const cableTies = createCableTies(materials, meshNet);
+const spiralCable = createSpiralPerimeterCable(materials, meshNet);
+const dimensions = createDimensionCallouts(materials);
+const cutter = createCableCutter(materials);
+
+assemblyRoot.add(
+  frame,
+  meshNet.group,
+  cableTies.group,
+  spiralCable.group,
+  dimensions.group,
+  cutter.group
+);
+
+// --- 7. Master 58s GSAP Timeline ---
+const director = createMasterTimeline({
+  camera,
+  controls,
+  meshNet,
+  cableTies,
+  spiralCable,
+  dimensions,
+  cutter,
+  ui
+});
+
+const tl = director.timeline;
+
+// Expose handle on window for easy debugging / inspection
+window.__RINOX__ = { tl, director, scene, camera };
+
+// --- 8. Playback Controls & Cinema Mode (H) ---
+function syncPlayButton() {
+  const paused = tl.paused();
+  ui.iconPlay.textContent = paused ? '▶' : '❚❚';
+}
+
+function togglePlay() {
+  if (director.isFreeCamera()) {
+    director.setFreeCamera(false);
+    ui.btnFreeCam.classList.remove('active');
+  }
+  if (tl.time() >= TOTAL_DURATION - 0.05) {
+    tl.play(0);
+  } else {
+    tl.paused(!tl.paused());
+  }
+  syncPlayButton();
+}
+
+ui.btnPlay.addEventListener('click', togglePlay);
+
+ui.btnRestart.addEventListener('click', () => {
+  if (director.isFreeCamera()) {
+    director.setFreeCamera(false);
+    ui.btnFreeCam.classList.remove('active');
+  }
+  tl.play(0);
+  syncPlayButton();
+});
+
+ui.btnFreeCam.addEventListener('click', () => {
+  const next = !director.isFreeCamera();
+  director.setFreeCamera(next);
+  ui.btnFreeCam.classList.toggle('active', next);
+  syncPlayButton();
+});
+
+function toggleCinemaMode() {
+  document.body.classList.toggle('cinema-mode');
+}
+
+ui.btnHideUi.addEventListener('click', toggleCinemaMode);
+
+// Timeline scrubbing
+let wasPlayingBeforeScrub = false;
+ui.scrubber.addEventListener('pointerdown', () => {
+  wasPlayingBeforeScrub = !tl.paused();
+  tl.pause();
+  syncPlayButton();
+});
+ui.scrubber.addEventListener('input', () => {
+  const t = parseFloat(ui.scrubber.value);
+  tl.time(t, false);
+  director.applySceneState(t);
+});
+ui.scrubber.addEventListener('pointerup', () => {
+  ui.scrubber.blur();
+  if (wasPlayingBeforeScrub && !director.isFreeCamera()) {
+    tl.play();
+    syncPlayButton();
+  }
+});
+
+// Direct chapter buttons
+ui.chapterBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const chap = CHAPTERS.find((c) => c.id === btn.dataset.chapter);
+    if (!chap) return;
+    if (director.isFreeCamera()) {
+      director.setFreeCamera(false);
+      ui.btnFreeCam.classList.remove('active');
+    }
+    // Jump cleanly just past cut point for Step 1
+    const jumpTime = chap.id === 'step1' ? 5.05 : chap.start;
+    tl.play(jumpTime);
+    syncPlayButton();
+  });
+});
+
+// Keyboard shortcuts: H (Cinema mode), Space (Play/Pause), R (Restart), 0-7 (Chapters)
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type !== 'range')) {
+    return;
+  }
+  const key = e.key.toLowerCase();
+
+  if (key === 'h') {
+    if (e.shiftKey) {
+      document.body.classList.toggle('ultra-clean');
+    } else {
+      document.body.classList.remove('ultra-clean');
+      toggleCinemaMode();
+    }
+  } else if (e.code === 'Space') {
+    e.preventDefault();
+    togglePlay();
+  } else if (key === 'r') {
+    tl.play(0);
+    syncPlayButton();
+  } else if (key >= '1' && key <= '6') {
+    const idx = parseInt(key, 10);
+    const chap = CHAPTERS[idx];
+    if (chap) {
+      director.setFreeCamera(false);
+      ui.btnFreeCam.classList.remove('active');
+      tl.play(chap.id === 'step1' ? 5.05 : chap.start);
+      syncPlayButton();
+    }
+  } else if (key === '0') {
+    director.setFreeCamera(false);
+    ui.btnFreeCam.classList.remove('active');
+    tl.play(0);
+    syncPlayButton();
+  }
+});
+
+// Allow mouse drag on canvas to automatically pause & switch to Free 3D inspection if user holds Shift
+canvasEl.addEventListener('dblclick', () => {
+  const next = !director.isFreeCamera();
+  director.setFreeCamera(next);
+  ui.btnFreeCam.classList.toggle('active', next);
+  syncPlayButton();
+});
+
+// --- 9. Responsive 16:9 Stage Sizing ---
+function resize() {
+  const rect = stageEl.getBoundingClientRect();
+  const w = Math.max(1, Math.round(rect.width));
+  const h = Math.max(1, Math.round(rect.height));
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+window.addEventListener('resize', resize);
+resize();
+
+// --- 10. Render Loop (60 fps) ---
+function animate() {
+  requestAnimationFrame(animate);
+  if (director.isFreeCamera()) {
+    controls.update();
+  }
+  renderer.render(scene, camera);
+}
+
+syncPlayButton();
+animate();
