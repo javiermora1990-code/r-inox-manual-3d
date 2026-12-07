@@ -215,6 +215,135 @@ export function createStudioEnvironment(renderer) {
   return envRT.texture;
 }
 
+/**
+ * Acero al carbono negro desgastado (cizalla). UV en metros (formas extruidas) → repeat alto.
+ */
+function createWornBlackSteelTextures() {
+  const size = 512;
+  const mk = () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    return c;
+  };
+  const colC = mk();
+  const rouC = mk();
+  const bmpC = mk();
+  const col = colC.getContext('2d');
+  const rou = rouC.getContext('2d');
+  const bmp = bmpC.getContext('2d');
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+  // base
+  col.fillStyle = '#26292d';
+  col.fillRect(0, 0, size, size);
+  rou.fillStyle = 'rgb(150,150,150)';
+  rou.fillRect(0, 0, size, size);
+  bmp.fillStyle = 'rgb(128,128,128)';
+  bmp.fillRect(0, 0, size, size);
+
+  // moteado de forja / pavonado irregular
+  for (let i = 0; i < 900; i++) {
+    const x = rnd() * size;
+    const y = rnd() * size;
+    const r = 6 + rnd() * 40;
+    const d = rnd() < 0.5;
+    const g = col.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, d ? 'rgba(8,9,11,0.22)' : 'rgba(70,74,80,0.16)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    col.fillStyle = g;
+    col.fillRect(x - r, y - r, 2 * r, 2 * r);
+    const gr = rou.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, d ? 'rgba(200,200,200,0.25)' : 'rgba(90,90,90,0.2)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    rou.fillStyle = gr;
+    rou.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  // grano fino
+  const img = col.getImageData(0, 0, size, size);
+  const bimg = bmp.getImageData(0, 0, size, size);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const n = (rnd() - 0.5) * 14;
+    img.data[i] += n;
+    img.data[i + 1] += n;
+    img.data[i + 2] += n;
+    const bn = (rnd() - 0.5) * 40;
+    bimg.data[i] += bn;
+    bimg.data[i + 1] += bn;
+    bimg.data[i + 2] += bn;
+  }
+  col.putImageData(img, 0, 0);
+  bmp.putImageData(bimg, 0, 0);
+
+  // rayado fino de lijado (casi paralelo)
+  for (let i = 0; i < 260; i++) {
+    const x = rnd() * size;
+    const y = rnd() * size;
+    const len = 30 + rnd() * 160;
+    const a = 0.15 + (rnd() - 0.5) * 0.25;
+    const x2 = x + Math.cos(a) * len;
+    const y2 = y + Math.sin(a) * len;
+    col.strokeStyle = `rgba(120,126,134,${0.05 + rnd() * 0.08})`;
+    col.lineWidth = 0.6;
+    col.beginPath();
+    col.moveTo(x, y);
+    col.lineTo(x2, y2);
+    col.stroke();
+  }
+  // arañazos y roces de uso: acero desnudo más claro y más pulido
+  for (let i = 0; i < 70; i++) {
+    const x = rnd() * size;
+    const y = rnd() * size;
+    const len = 8 + rnd() * 60;
+    const a = rnd() * Math.PI * 2;
+    const cx = x + Math.cos(a + 0.6) * len * 0.4;
+    const cy = y + Math.sin(a + 0.6) * len * 0.4;
+    const x2 = x + Math.cos(a) * len;
+    const y2 = y + Math.sin(a) * len;
+    const w = 0.6 + rnd() * 1.4;
+    const al = 0.18 + rnd() * 0.35;
+    col.strokeStyle = `rgba(150,156,163,${al})`;
+    col.lineWidth = w;
+    col.beginPath();
+    col.moveTo(x, y);
+    col.quadraticCurveTo(cx, cy, x2, y2);
+    col.stroke();
+    rou.strokeStyle = `rgba(60,60,60,${al})`;
+    rou.lineWidth = w;
+    rou.beginPath();
+    rou.moveTo(x, y);
+    rou.quadraticCurveTo(cx, cy, x2, y2);
+    rou.stroke();
+    bmp.strokeStyle = 'rgba(70,70,70,0.6)';
+    bmp.lineWidth = w;
+    bmp.beginPath();
+    bmp.moveTo(x, y);
+    bmp.quadraticCurveTo(cx, cy, x2, y2);
+    bmp.stroke();
+  }
+  // pequeñas zonas de pavonado gastado (roce)
+  for (let i = 0; i < 18; i++) {
+    const x = rnd() * size;
+    const y = rnd() * size;
+    const r = 10 + rnd() * 26;
+    const g = col.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(105,110,116,0.28)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    col.fillStyle = g;
+    col.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+
+  const toTex = (c, srgb) => {
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(14, 14); // UV de las formas en metros: 1 baldosa ≈ 7 cm
+    t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  return { map: toTex(colC, true), roughnessMap: toTex(rouC, false), bumpMap: toTex(bmpC, false) };
+}
+
 export function createMaterials() {
   const wireTex = createBraidedWireTextures();
   const brushedMap = createBrushedMetalTextures();
@@ -298,30 +427,52 @@ export function createMaterials() {
     envMapIntensity: 1.0
   });
 
-  // Cizalla (Paso 6): cabeza de acero oscuro + mangos rojos ergonómicos
+  // Cizalla (Paso 6): cabeza y ejes en acero al carbono negro (pavonado) con desgaste:
+  // moteado de forja, rayado fino, arañazos y roces que dejan ver el acero; cantos más gastados
+  const worn = createWornBlackSteelTextures();
   const cutterSteel = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#2c333c'),
-    metalness: 0.88,
-    roughness: 0.34,
-    envMapIntensity: 1.2
+    color: new THREE.Color('#ffffff'),
+    map: worn.map,
+    roughnessMap: worn.roughnessMap,
+    bumpMap: worn.bumpMap,
+    bumpScale: 0.6,
+    metalness: 0.82,
+    roughness: 1.0,
+    envMapIntensity: 1.1
   });
 
+  // Cantos y filo: acero desnudo por el uso
   const cutterBladeEdge = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#9aa4b0'),
-    metalness: 0.92,
-    roughness: 0.22
+    color: new THREE.Color('#6c7279'),
+    metalness: 0.9,
+    roughness: 0.36,
+    envMapIntensity: 1.0
   });
 
-  const cutterHandleRed = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#c8232c'),
-    metalness: 0.05,
-    roughness: 0.48
+  // Cuchilla trasera y ejes: el mismo acero negro, algo más oscuro
+  const cutterBlackSteel = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#b9bcc0'),
+    map: worn.map,
+    roughnessMap: worn.roughnessMap,
+    bumpMap: worn.bumpMap,
+    bumpScale: 0.6,
+    metalness: 0.78,
+    roughness: 1.0,
+    envMapIntensity: 1.0
+  });
+
+  const cutterHandleRed = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#e3381c'),
+    metalness: 0.0,
+    roughness: 0.42,
+    clearcoat: 0.25,
+    clearcoatRoughness: 0.5
   });
 
   const cutterGripDark = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#191d22'),
-    metalness: 0.05,
-    roughness: 0.72
+    color: new THREE.Color('#2a2d31'),
+    metalness: 0.0,
+    roughness: 0.78
   });
 
   // Estudio "infinito" blanco: piso gris muy claro que se funde radialmente con el fondo
@@ -384,6 +535,7 @@ export function createMaterials() {
     cableTie,
     cutterSteel,
     cutterBladeEdge,
+    cutterBlackSteel,
     cutterHandleRed,
     cutterGripDark,
     studioFloor,
