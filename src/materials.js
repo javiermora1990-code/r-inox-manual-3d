@@ -367,7 +367,7 @@ export function createMaterials() {
   // Cotas técnicas: verde Systema Safety oscurecido para contraste sobre el estudio claro
   // (toneMapped: false → el color de marca sale exacto, sin el lavado del ACES)
   const dimensionLine = new THREE.MeshBasicMaterial({
-    color: new THREE.Color('#1f7a6e'),
+    color: new THREE.Color('#205c5c'),
     transparent: true,
     opacity: 0.95,
     depthTest: true,
