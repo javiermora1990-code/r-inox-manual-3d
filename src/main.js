@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 import { CHAPTERS, TOTAL_DURATION, FRAME_CENTER_Y } from './config.js';
-import { createMaterials, createStudioEnvironment } from './materials.js';
+import { createMaterials, createStudioEnvironment, applyDistanceContrast, productContrast } from './materials.js';
+import { createContactShadow } from './contactShadow.js';
 import { createTubularFrame } from './geometry/frame.js';
 import { createFlexibleMeshNet } from './geometry/meshNet.js';
 import { createCableTies } from './geometry/cableTies.js';
@@ -132,7 +133,9 @@ const floorGeo = new THREE.PlaneGeometry(14, 14, 1, 1);
 const floorMesh = new THREE.Mesh(floorGeo, materials.studioFloor);
 floorMesh.rotation.x = -Math.PI / 2;
 floorMesh.position.y = 0;
-floorMesh.receiveShadow = true;
+// The floor no longer takes the hard key-light shadow (it read as a separate offset plate):
+// the frame is grounded by the soft contact shadow below instead. The key light still self-shadows the product.
+floorMesh.receiveShadow = false;
 floorMesh.renderOrder = -1;
 scene.add(floorMesh);
 
@@ -163,6 +166,21 @@ assemblyRoot.add(
   cutter.group
 );
 
+// Wide-shot contrast for the steel (frame a little less than the mesh: its satin highlights must stay bright)
+assemblyRoot.traverse((obj) => {
+  if (!obj.isMesh || obj.material.metalness < 0.8) return;
+  let skip = false; // cutter and callouts keep their own look
+  obj.traverseAncestors((a) => (skip ||= a === cutter.group || a === dimensions.group));
+  if (skip) return;
+  const isFrame = obj.material === materials.frameSteel || obj.material.bumpMap === materials.frameSteel.bumpMap;
+  applyDistanceContrast(obj.material, isFrame ? 0.8 : 1.0);
+});
+
+// Soft contact shadow under the elevated frame (re-rendered in animate(): the mesh and ties move)
+const contactShadow = createContactShadow(renderer);
+scene.add(contactShadow.group);
+const contactShadowHidden = [floorMesh, dimensions.group];
+
 // --- 7. Master 58s GSAP Timeline ---
 const director = createMasterTimeline({
   camera,
@@ -181,6 +199,7 @@ tl.pause(0);
 
 // Expose handle on window for easy debugging / inspection
 window.__RINOX__ = { tl, director, scene, camera };
+window.__RINOX_LOOK__ = { renderer, productContrast, contactShadow, keyLight };
 
 // --- 8. Playback Controls & Cinema Mode (H) ---
 function syncPlayButton() {
@@ -313,11 +332,23 @@ window.addEventListener('resize', resize);
 resize();
 
 // --- 10. Render Loop (60 fps) ---
+let shadowTick = 0;
+let shadowWasInView = false;
 function animate() {
   requestAnimationFrame(animate);
   if (director.isFreeCamera()) {
     controls.update();
   }
+  // Contact shadow: every other frame (the mesh moves slowly; a 1-frame lag is invisible) and only when
+  // the floor under the frame is in view (the frame's world matrices are current from the last render)
+  // (on a cut from a close-up it updates at once, so a stale shadow is never shown)
+  camera.updateMatrixWorld();
+  const shadowInView = contactShadow.isVisibleFrom(camera);
+  if (shadowInView && (!shadowWasInView || (shadowTick & 1) === 0)) {
+    contactShadow.update(scene, contactShadowHidden);
+  }
+  shadowWasInView = shadowInView;
+  shadowTick++;
   renderer.render(scene, camera);
 }
 

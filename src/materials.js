@@ -390,3 +390,50 @@ export function createMaterials() {
     dimensionLine
   };
 }
+
+/**
+ * Distance-dependent "product contrast" for the steel (shared uniforms, tweakable live).
+ * In the wide shots (camera 2–3.5 m away) the polished steel mostly mirrors the white studio and
+ * melts into the light-grey backdrop. Past `near` metres the shaded colour is pushed through a contrast
+ * curve (deeper mid-tones, highlights kept) so tubes and the 2 mm mesh read as a darker, crisp
+ * graphic over the background. Under `near` (all close-ups) the material is untouched, so the 7×7 braid
+ * and the satin highlights look exactly as before. The steel also ignores the depth fog, which
+ * otherwise washes the far end of the Cierre shot.
+ */
+export const productContrast = {
+  near: { value: 0.75 },
+  far: { value: 2.3 },
+  gamma: { value: 1.55 },
+  gain: { value: 0.86 }
+};
+
+export function applyDistanceContrast(material, strength = 1) {
+  if (material.userData.distanceContrast) return;
+  material.userData.distanceContrast = { value: strength };
+  material.fog = false;
+  const prev = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    if (prev) prev(shader, renderer);
+    shader.uniforms.uDcNear = productContrast.near;
+    shader.uniforms.uDcFar = productContrast.far;
+    shader.uniforms.uDcGamma = productContrast.gamma;
+    shader.uniforms.uDcGain = productContrast.gain;
+    shader.uniforms.uDcStrength = material.userData.distanceContrast;
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform float uDcNear;\nuniform float uDcFar;\nuniform float uDcGamma;\nuniform float uDcGain;\nuniform float uDcStrength;'
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `{
+          float dcMix = smoothstep( uDcNear, uDcFar, length( vViewPosition ) ) * uDcStrength;
+          vec3 dcCurve = pow( max( outgoingLight, vec3( 0.0 ) ), vec3( uDcGamma ) ) * uDcGain;
+          outgoingLight = mix( outgoingLight, dcCurve, dcMix );
+        }
+        #include <opaque_fragment>`
+      );
+  };
+  material.customProgramCacheKey = () => 'distanceContrast';
+  material.needsUpdate = true;
+}
