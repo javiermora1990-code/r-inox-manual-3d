@@ -57,15 +57,15 @@ export const CHAPTERS = [
     end: 5,
     kicker: 'MANUAL DE MONTAJE · REF. R-INOX',
     title: 'Redes de acero inoxidable',
-    subtitle: 'Malla flexible AISI 316 con diamantes a 60° y enhebrado perimetral en espiral.'
+    subtitle: 'Malla flexible AISI 316 con diamantes a 60° y cosido perimetral en espiral.'
   },
   {
     id: 'step1',
-    label: '1 · Replanteo',
+    label: '1 · Medición',
     start: 5,
     end: 11,
     kicker: 'PASO 1 DE 6',
-    title: 'Medición y replanteo',
+    title: 'Medición',
     subtitle: 'Comprobar ancho (1,50 m) y alto (1,00 m) del marco Ø 42,4 mm y presentar la red.'
   },
   {
@@ -79,7 +79,7 @@ export const CHAPTERS = [
   },
   {
     id: 'step3',
-    label: '3 · 4 Lados',
+    label: '3 · Lados',
     start: 18,
     end: 25,
     kicker: 'PASO 3 DE 6',
@@ -88,16 +88,16 @@ export const CHAPTERS = [
   },
   {
     id: 'step4',
-    label: '4 · Espiral',
+    label: '4 · Cosido',
     start: 25,
     end: 39,
     kicker: 'PASO 4 DE 6',
-    title: 'Enhebrado en espiral',
+    title: 'Cosido perimetral',
     subtitle: 'Pasar el cable alrededor del tubo y por cada ojal, siempre en el mismo sentido.'
   },
   {
     id: 'step5',
-    label: '5 · Sin Bridas',
+    label: '5 · Bridas',
     start: 39,
     end: 45,
     kicker: 'PASO 5 DE 6',
@@ -110,7 +110,7 @@ export const CHAPTERS = [
     start: 45,
     end: 53,
     kicker: 'PASO 6 DE 6',
-    title: 'Corte al ras',
+    title: 'Corte y acabado',
     subtitle: 'Cortar el sobrante al ras del casquillo de cierre, sin dejar puntas.'
   },
   {

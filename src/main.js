@@ -244,11 +244,54 @@ ui.btnFreeCam.addEventListener('click', () => {
   syncPlayButton();
 });
 
+// "Ocultar" / H: hides the controls until the user clicks or taps the stage (mouse movement alone does not
+// bring them back, so it stays clean for presenting or screen recording)
 function toggleCinemaMode() {
   document.body.classList.toggle('cinema-mode');
 }
 
-ui.btnHideUi.addEventListener('click', toggleCinemaMode);
+ui.btnHideUi.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleCinemaMode();
+});
+
+stageEl.addEventListener('pointerdown', (e) => {
+  if (document.body.classList.contains('cinema-mode') && !controlsBarEl.contains(e.target)) {
+    document.body.classList.remove('cinema-mode');
+  }
+});
+
+// Auto-hiding controls: while playing, the bar fades out after a few seconds without activity and comes
+// back on any mouse movement, touch or key press. Never hides while paused or while the pointer is on the bar.
+const controlsBarEl = document.getElementById('controls-bar');
+const CONTROLS_IDLE_MS = 2500;
+let controlsIdleTimer = 0;
+let pointerOnControls = false;
+
+function scheduleControlsIdle() {
+  clearTimeout(controlsIdleTimer);
+  controlsIdleTimer = setTimeout(() => {
+    const keyboardFocusInBar =
+      controlsBarEl.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
+    if (tl.paused() || pointerOnControls || keyboardFocusInBar) {
+      scheduleControlsIdle();
+    } else {
+      document.body.classList.add('controls-idle');
+    }
+  }, CONTROLS_IDLE_MS);
+}
+
+function wakeControls() {
+  document.body.classList.remove('controls-idle');
+  scheduleControlsIdle();
+}
+
+['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((type) =>
+  window.addEventListener(type, wakeControls, { passive: true })
+);
+controlsBarEl.addEventListener('pointerenter', () => (pointerOnControls = true));
+controlsBarEl.addEventListener('pointerleave', () => (pointerOnControls = false));
+scheduleControlsIdle();
 
 // Timeline scrubbing
 let wasPlayingBeforeScrub = false;
