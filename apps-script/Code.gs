@@ -9,7 +9,7 @@
  *     · Ejecutar como: Yo · Quién tiene acceso: según a quién vayas a enviar el enlace.
  *  4. Comparte la URL /exec que te da Google.
  */
-const MANUAL_URL = 'https://USUARIO.github.io/r-inox-manual-3d/';
+const MANUAL_URL = 'https://javiermora1990-code.github.io/r-inox-manual-3d/';
 
 function doGet() {
   const page = HtmlService.createTemplateFromFile('Index');
